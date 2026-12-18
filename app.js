@@ -661,3 +661,14 @@ async function start() {
   }
 }
 start();
+if (location.protocol !== "file:" && "serviceWorker" in navigator) {
+  navigator.serviceWorker
+    .register("./sw.js", { updateViaCache: "none" })
+    .then(() => navigator.serviceWorker.ready)
+    .then(() => {
+      $("#offline").textContent = "Offline app ready · ";
+    })
+    .catch(() => {
+      $("#offline").textContent = "Offline launch unavailable · ";
+    });
+}

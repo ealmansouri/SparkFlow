@@ -3,6 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#103b35" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
     <title>SparkFlow · Inspection workspace</title>
     <link rel="stylesheet" href="style.css" />
     <script defer src="node_modules/lucide/dist/umd/lucide.min.js"></script>
@@ -44,8 +47,9 @@
       </nav>
       <div class="foot">
         <i data-lucide="hard-drive"></i> Local workspace<br /><small
-          >Stored in this browser only</small
-        >
+          id="offline"
+        ></small
+        ><small>Stored in this browser only</small>
       </div>
     </aside>
     <main>

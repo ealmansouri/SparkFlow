@@ -5,7 +5,9 @@
   "description": "Local-first UK electrical inspection workspace",
   "scripts": {
     "test": "npm run build && node --test workflow.test.cjs",
-    "build": "tsc"
+    "build": "tsc && node server/build.cjs",
+    "local": "node server/local.cjs",
+    "test:hosted": "npm run build && node --test server/*.test.cjs"
   },
   "dependencies": {
     "lucide": "^1.94.0"
