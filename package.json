@@ -4,13 +4,15 @@
   "private": true,
   "description": "Local-first UK electrical inspection workspace",
   "scripts": {
-    "test": "node --test workflow.test.cjs"
+    "test": "npm run build && node --test workflow.test.cjs",
+    "build": "tsc"
   },
   "dependencies": {
     "lucide": "^1.94.0"
   },
   "devDependencies": {
     "playwright-core": "^1.66.1",
-    "prettier": "^3.10.3"
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2"
   }
 }

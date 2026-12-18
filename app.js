@@ -60,8 +60,7 @@ let items = [],
   step = 0,
   query = "",
   filter = "All",
-  documentType = "Report",
-  dirty = false;
+  documentType = "Report";
 const examples = [
   ["28 Richmond Road", "Bristol", "BS6 5EN", "Avon Lettings", 0],
   ["6 Orchard Close", "Bath", "BA1 4AE", "Hannah Reed", 1],
@@ -88,41 +87,35 @@ function setStatus(message, error = false) {
   $("#saved").className = error ? "error" : "";
   $("#saved").textContent = message;
 }
-let queue = Promise.resolve(),
-  generation = 0;
+const saves = createSaveQueue((record) => records.save(record), journal, {
+  saving(protectedEdit) {
+    setStatus(
+      protectedEdit ? "Saving…" : "Saving · recovery unavailable",
+      !protectedEdit,
+    );
+  },
+  saved() {
+    $("#recovery").hidden = true;
+    setStatus("Saved locally");
+  },
+  failed(error, protectedEdit) {
+    const conflict = error instanceof RevisionConflict;
+    setStatus(conflict ? "Edit conflict" : "Save failed", true);
+    $("#recovery p").textContent =
+      (conflict
+        ? "Another tab changed or deleted this inspection."
+        : "Check browser storage and retry.") +
+      (protectedEdit
+        ? " A temporary copy is stored in this browser. Close this tab and reopen SparkFlow to recover a separate draft."
+        : " Automatic recovery unavailable. Download the draft before leaving.");
+    $("#recovery").hidden = false;
+  },
+});
 function persist() {
-  const record = active,
-    ticket = ++generation;
-  dirty = true;
-  const protectedEdit = journal.capture(record);
-  setStatus(protectedEdit ? "Saving…" : "Saving · recovery unavailable", !protectedEdit);
-  queue = queue.then(async () => {
-    try {
-      await records.save(record);
-      if (ticket === generation) {
-        journal.clear();
-        dirty = false;
-        $("#recovery").hidden = true;
-        setStatus("Saved locally");
-      }
-    } catch (error) {
-      if (ticket !== generation) return;
-      const conflict = error instanceof RevisionConflict;
-      setStatus(conflict ? "Edit conflict" : "Save failed", true);
-      $("#recovery p").textContent =
-        (conflict
-          ? "Another tab changed or deleted this inspection."
-          : "Check browser storage and retry.") +
-        (protectedEdit
-          ? " A temporary copy is stored in this browser. Close this tab and reopen SparkFlow to recover a separate draft."
-          : " Automatic recovery unavailable. Download the draft before leaving.");
-      $("#recovery").hidden = false;
-    }
-  });
-  return queue;
+  return saves.save(active);
 }
 window.addEventListener("beforeunload", (event) => {
-  if (dirty) {
+  if (saves.dirty) {
     event.preventDefault();
     event.returnValue = true;
   }
@@ -399,12 +392,8 @@ function download(items, suffix = "") {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 async function act(action, value) {
-  let pending;
-  do {
-    pending = queue;
-    await pending;
-  } while (pending !== queue);
-  if (dirty) {
+  await saves.drain();
+  if (saves.dirty) {
     if (action === "retry") return persist();
     if (action === "recover") return download([active], "-draft");
     $("#recovery").scrollIntoView({ block: "center" });
@@ -543,8 +532,12 @@ async function start() {
     const recovery = await journal.start(items, { blank, circuit, finding });
     if (recovery.count || recovery.failed) {
       $("#recovered").textContent =
-        (recovery.count ? `Recovered ${recovery.count} separate ${recovery.count === 1 ? "draft" : "drafts"}. Check Inspections before importing a backup. ` : "") +
-        (recovery.failed ? "Automatic recovery incomplete. Check browser storage and reopen SparkFlow." : "");
+        (recovery.count
+          ? `Recovered ${recovery.count} separate ${recovery.count === 1 ? "draft" : "drafts"}. Check Inspections before importing a backup. `
+          : "") +
+        (recovery.failed
+          ? "Automatic recovery incomplete. Check browser storage and reopen SparkFlow."
+          : "");
       $("#recovered").hidden = false;
     }
     setStatus("Local storage ready");
