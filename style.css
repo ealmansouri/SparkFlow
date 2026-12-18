@@ -170,6 +170,7 @@ header {
   color: #95a8a1;
   margin: 0 8px;
 }
+#recovered,
 #recovery {
   background: #fff4df;
   padding: 12px 4%;
@@ -529,7 +530,7 @@ dialog::backdrop {
 }
 @media print {
   body:has(#paper)
-    :is(aside, header, #recovery, section > :not(article), article > :not(#paper)) {
+    :is(aside, header, #recovered, #recovery, section > :not(article), article > :not(#paper)) {
     display: none;
   }
   body,

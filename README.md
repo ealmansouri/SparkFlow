@@ -16,9 +16,12 @@ Use fictitious data for evaluation. The browser stores records in IndexedDB in t
 
 ## Recovering work
 
-- **Save failed** means the latest changes are only in the open tab. Check available storage and choose **Retry save**. Wait for **Saved locally** before leaving.
-- **Edit conflict** means another tab changed or deleted the inspection. A retry cannot overwrite that change. Choose **Download draft** and verify the file downloaded before reloading. Use **Backups → Restore copies** to import the file as a separate draft. Compare both versions manually if the original still exists.
-- **Download draft** also works after a storage failure. It contains only the affected inspection. Closing the tab without saving or downloading can lose those changes.
+SparkFlow temporarily stores each pending edit in unencrypted localStorage before saving to IndexedDB. On reopening the same file in the same Edge profile, look for **Recovered** in Inspections. Recovered work becomes a separate draft, preserving the original. Other open tabs keep control of their own pending edits.
+
+- **Save failed** — Check storage and try **Retry save**. Wait for **Saved locally**. If recovery is incomplete, free space without clearing browser data and reopen SparkFlow.
+- **Edit conflict** — Close the affected tab and reopen SparkFlow to recover its changes. Compare the two versions manually.
+- **Automatic recovery unavailable** — Choose **Download draft** before leaving. Verify the download and use **Backups → Restore copies** if needed. Check for an automatic copy first to avoid duplicates.
+- Recovery is best effort. Full or blocked storage, clearing browser data, private sessions and sudden device failure can lose pending changes. Continue exporting regular backups.
 - **Export JSON** reads all committed inspections from storage, including changes saved by other tabs. It cannot include unsaved edits in another tab. Keep all downloads private. A failed restore leaves the existing records intact.
 
 ## Engineering

@@ -6,6 +6,45 @@ const { resolve } = require("node:path");
 const { readFile } = require("node:fs/promises");
 const fixture = require("./fixtures/v1.json");
 
+test("restart after failed save retains draft through a failed recovery write", async (t) => {
+  const { mkdtemp, rm } = require("node:fs/promises");
+  const { tmpdir } = require("node:os");
+  const profile = await mkdtemp(resolve(tmpdir(), "sparkflow-test-"));
+  let context;
+  t.after(async () => {
+    await context?.close();
+    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+  });
+  async function launch(blockRestore = false) {
+    context = await chromium.launchPersistentContext(profile, {
+      channel: "msedge", headless: true, offline: true,
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    if (blockRestore) await page.addInitScript(() => {
+      IDBObjectStore.prototype.add = () => { throw Error("Storage full"); };
+    });
+    await page.goto(pathToFileURL(resolve("index.html")).href);
+    await page.locator(".site").first().waitFor();
+    return page;
+  }
+  const first = await launch();
+  await first.evaluate(() => {
+    records.save = async () => { throw Error("Storage full"); };
+  });
+  await first.locator('[data-action="new"]').first().click();
+  await first.locator('[data-field="address"]').fill("Restart example");
+  await first.locator("#saved.error").waitFor();
+  await context.close();
+  const blocked = await launch(true);
+  assert.match(await blocked.locator("#recovered").innerText(), /incomplete/);
+  assert.deepEqual(await blocked.evaluate(() => records.all()), []);
+  await context.close();
+  const reopened = await launch();
+  assert.match(await reopened.locator(".site").innerText(), /Restart example.*Recovered/s);
+  assert.equal(await reopened.locator(".site").count(), 1);
+});
+
 async function downloadJSON(page, action) {
   const event = page.waitForEvent("download");
   await page.locator(`[data-action="${action}"]`).click();
@@ -135,12 +174,17 @@ test("offline inspection, mobile layout, storage, printing and recovery", async 
   await other.getByText("Edit conflict").waitFor();
   const recovery = await downloadJSON(other, "recover");
   assert.deepEqual(recovery.items.map((r) => r.address), ["Conflicting edit"]);
+  await p.reload();
+  await p.locator(".site").first().waitFor();
+  assert.equal(await p.getByText("Conflicting edit", { exact: false }).count(), 0);
   await other.close();
   await p.reload();
+  await p.locator("#recovered").waitFor();
+  await p.getByText("Conflicting edit", { exact: false }).first().waitFor();
   await p.getByText("Winning edit", { exact: false }).first().waitFor();
-  await click("backup");
-  await restoreBackup(p, recovery);
   await p.reload();
+  await p.locator(".site").first().waitFor();
+  assert.equal(await p.locator(".site").count(), 4);
   await p.getByText("Winning edit", { exact: false }).first().waitFor();
   await p.getByText("Conflicting edit", { exact: false }).first().waitFor();
   assert.deepEqual(errors, []);
@@ -174,6 +218,36 @@ test("aborted write keeps edits available for download and retry", async (t) => 
   assert.ok(await p.locator("#recovery").isHidden());
   await p.reload();
   await p.getByText("Recover me", { exact: false }).first().waitFor();
+  assert.equal(await p.locator(".site").count(), 1);
+});
+
+test("closing during rapid edits recovers the latest input exactly once", async (t) => {
+  const p = await workspace(t);
+  await p.locator('[data-action="new"]').first().click();
+  await p.getByText("Saved locally").waitFor();
+  await p.evaluate(() => {
+    const save = records.save;
+    records.save = async (record) => {
+      await save(record);
+      await new Promise((resolve) => { window.release = resolve; });
+    };
+  });
+  const address = p.locator('[data-field="address"]');
+  await address.fill("Committed");
+  await p.waitForFunction(() => !!window.release);
+  await address.fill("Intermediate");
+  await address.fill("Latest edit");
+  const next = await p.context().newPage();
+  const url = p.url();
+  await p.close();
+  next.setDefaultTimeout(5000);
+  await next.goto(url);
+  await next.locator("#recovered").waitFor();
+  await next.reload();
+  await next.locator(".site").first().waitFor();
+  const stored = await next.evaluate(() => records.all());
+  assert.deepEqual(stored.map((r) => r.address).sort(), ["Committed", "Latest edit"]);
+  assert.ok(await next.locator("#recovered").isHidden());
 });
 
 async function workspace(t) {

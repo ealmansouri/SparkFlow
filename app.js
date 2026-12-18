@@ -94,11 +94,13 @@ function persist() {
   const record = active,
     ticket = ++generation;
   dirty = true;
-  setStatus("Saving…");
+  const protectedEdit = journal.capture(record);
+  setStatus(protectedEdit ? "Saving…" : "Saving · recovery unavailable", !protectedEdit);
   queue = queue.then(async () => {
     try {
       await records.save(record);
       if (ticket === generation) {
+        journal.clear();
         dirty = false;
         $("#recovery").hidden = true;
         setStatus("Saved locally");
@@ -111,7 +113,9 @@ function persist() {
         (conflict
           ? "Another tab changed or deleted this inspection."
           : "Check browser storage and retry.") +
-        " Your changes are only in this tab. Download the draft before reloading, then restore it in Backups as a separate copy.";
+        (protectedEdit
+          ? " A temporary copy is stored in this browser. Close this tab and reopen SparkFlow to recover a separate draft."
+          : " Automatic recovery unavailable. Download the draft before leaving.");
       $("#recovery").hidden = false;
     }
   });
@@ -205,7 +209,7 @@ function rows() {
         (
           r,
         ) => `<button class="row" data-action="${props ? "repeat" : "open"}" data-value="${r.id}">
-      <span class="site"><b class="house">${icon("house")}</b><span>${esc(r.address || "Untitled inspection")}<small>${esc(r.postcode || "No postcode")}</small></span></span>
+      <span class="site"><b class="house">${icon("house")}</b><span>${esc(r.address || "Untitled inspection")}<small>${journal.recoveredIds.has(r.id) ? "Recovered · " : ""}${esc(r.postcode || "No postcode")}</small></span></span>
       <span>${esc(r.client || "—")}</span><span>${dateText(props ? r.next : r.date)}</span>
       ${props ? "<span>New inspection</span>" : badge(r)}${icon("chevron-right")}</button>`,
       )
@@ -536,6 +540,13 @@ async function start() {
   try {
     await records.open();
     items = await records.all();
+    const recovery = await journal.start(items, { blank, circuit, finding });
+    if (recovery.count || recovery.failed) {
+      $("#recovered").textContent =
+        (recovery.count ? `Recovered ${recovery.count} separate ${recovery.count === 1 ? "draft" : "drafts"}. Check Inspections before importing a backup. ` : "") +
+        (recovery.failed ? "Automatic recovery incomplete. Check browser storage and reopen SparkFlow." : "");
+      $("#recovered").hidden = false;
+    }
     setStatus("Local storage ready");
     list();
     document.addEventListener("click", (e) => {

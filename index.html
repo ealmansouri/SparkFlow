@@ -8,6 +8,7 @@
     <script defer src="node_modules/lucide/dist/umd/lucide.min.js"></script>
     <script defer src="storage.js"></script>
     <script defer src="backup.js"></script>
+    <script defer src="recovery.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body>
@@ -37,6 +38,7 @@
         <span id="trail">Workspace</span
         ><span id="saved" role="status">Opening local records…</span>
       </header>
+      <div id="recovered" role="status" hidden></div>
       <div id="recovery" hidden>
         <p role="alert"></p>
         <div class="tools">
