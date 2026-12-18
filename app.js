@@ -158,6 +158,7 @@ function list() {
         : "Manage your electrical inspection reports.",
       button("new", "New inspection", "plus", "primary"),
     ) +
+      (props ? "" : overview()) +
       (props ? renderEntries("property") + "<h2>Previous visits</h2>" : "") +
       (items.length
         ? ""
@@ -248,6 +249,9 @@ function edit() {
         <div class="grid">${
           step === 1
             ? input("name", "Board / circuit reference") +
+              Object.entries(measurements)
+                .map(([key, label]) => input(key, label))
+                .join("") +
               input("result", "Test notes and readings with units", "area")
             : input("note", "Inspector observation", "area") +
               input("work", "Proposed remedial work") +
@@ -255,7 +259,7 @@ function edit() {
               (entriesOf("price").length
                 ? button("apply-price", "Apply selected price", "tag", "", i)
                 : "")
-        }</div></div>`;
+        }${step === 2 ? evidence(item, i) : ""}</div></div>`;
         })
         .join("") +
       button("add", "Add " + label, "plus");
@@ -263,6 +267,7 @@ function edit() {
   if (step === 3)
     body =
       field("summary", "Inspector summary for the client", "area") +
+      commercialControls(r) +
       `<div class="tools">${["Report", "Estimate"].map((t) => button("document", t, "", documentType === t ? "selected" : "", t)).join("")}${button("print", "Print / Save PDF", "printer")}</div>
     <div id="paper">${paper(r)}</div><div class="tools" id="reviewActions">${reviewActions(r)}</div>`;
   show(
@@ -277,12 +282,13 @@ function edit() {
   );
 }
 function paper(r) {
+  if (/^[QI]\d+$/.test(documentType)) return businessPaper(r);
   const report = documentType === "Report";
   let total = 0,
     incomplete = false;
   const lines = r.findings
     .map((f) => {
-      if (report) return `<p>${esc(f.note)} — ${esc(f.work)}</p>`;
+      if (report) return `<p>${esc(f.note)} — ${esc(f.work)}</p>${evidence(f)}`;
       const price = pence(f.cost);
       if (price === null || !f.work.trim()) incomplete = true;
       total += price || 0;
@@ -294,7 +300,7 @@ function paper(r) {
     <p>${esc(r.address)} ${esc(r.postcode)}<br>${esc(r.client)} · ${dateText(r.date)} · ${esc(r.inspector)}</p>
     ${
       report
-        ? `<h3>Scope</h3><p>${esc(r.scope)}</p><h3>Circuits</h3>${r.circuits.map((c) => `<p>${esc(c.name)} — ${esc(c.result)}</p>`).join("")}
+        ? `<h3>Scope</h3><p>${esc(r.scope)}</p><h3>Circuits</h3>${r.circuits.map((c) => `<p>${esc(c.name)} — ${esc(c.result)}</p><dl>${circuitDetails(c)}</dl>`).join("")}
       <h3>Observations</h3>`
         : ""
     }${lines || "<p>No observations recorded.</p>"}
@@ -335,9 +341,13 @@ $("#import").onchange = async (e) => {
   $("main").inert = $("aside").inert = true;
   try {
     const data = JSON.parse(await file.text());
-    const entries = data.sparkflow === 2 ? copyCatalog(data.catalog) : [];
+    const entries = [2, 3].includes(data.sparkflow)
+      ? copyCatalog(data.catalog)
+      : [];
     const copies = restore(
-      data.sparkflow === 2 ? { sparkflow: 1, items: data.items } : data,
+      [2, 3].includes(data.sparkflow)
+        ? { sparkflow: 1, items: data.items }
+        : data,
       {
         blank,
         circuit,
@@ -393,14 +403,16 @@ document.addEventListener("input", (e) => {
   }
 });
 function download(data, suffix = "") {
-  const url = URL.createObjectURL(
-    new Blob([JSON.stringify(data)], {
-      type: "application/json",
-    }),
+  saveFile(
+    new Blob([JSON.stringify(data)], { type: "application/json" }),
+    dateKey() + suffix + ".sparkflow.json",
   );
+}
+function saveFile(blob, filename) {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = dateKey() + suffix + ".sparkflow.json";
+  a.download = filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
@@ -409,7 +421,7 @@ async function act(action, value) {
   if (saves.dirty) {
     if (action === "retry") return persist();
     if (action === "recover")
-      return download({ sparkflow: 1, items: [active] }, "-draft");
+      return download({ sparkflow: 3, items: [active], catalog: [] }, "-draft");
     $("#recovery").scrollIntoView({ block: "center" });
     $('#recovery [data-action="retry"]').focus();
     return;
@@ -418,6 +430,20 @@ async function act(action, value) {
   const group = step === 1 ? "circuits" : "findings";
   const entry = catalog.find((c) => c.id === value);
   switch (action) {
+    case "agenda":
+      return agenda();
+    case "calendar":
+      return calendarFile(record);
+    case "resume":
+      return act("open", value);
+    case "remove-photo":
+      if (await confirmAction("Remove this photo and caption?", "Remove")) {
+        delete active.findings[value].photo;
+        delete active.findings[value].caption;
+        changed();
+        edit();
+      }
+      return;
     case "directory":
     case "library":
       page = action;
@@ -540,6 +566,10 @@ async function act(action, value) {
       }
       break;
     case "delete":
+      if (active.offers?.some((q) => !q.archived))
+        return alert(
+          "Keep inspections with saved quotations for your records.",
+        );
       if (
         await confirmAction("Permanently delete this inspection?", "Delete")
       ) {
@@ -586,6 +616,9 @@ async function act(action, value) {
       persist();
       edit();
       break;
+    case "quote":
+    case "advance":
+      return commercialAction(action, value);
     case "document":
       documentType = value;
       edit();

@@ -92,7 +92,7 @@ const records = (() => {
         ["inspections", "catalog"],
       );
       return {
-        sparkflow: 2,
+        sparkflow: 3,
         items: inspections.result,
         catalog: entries.result,
       };

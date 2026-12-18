@@ -415,7 +415,7 @@ test("directory and library snapshots, linked restore and conflict protection", 
   );
   await click("backup");
   const data = await downloadJSON(p, "export");
-  assert.equal(data.sparkflow, 2);
+  assert.equal(data.sparkflow, 3);
   assert.equal(data.items[0].findings[1].cost, "5.20");
   assert.equal(data.items[0].findings[0].note, "Example <note>");
   assert.equal(data.catalog.length, 4);
@@ -462,8 +462,119 @@ test("opening a version 1 database preserves the original inspection", async (t)
   await page.goto(pathToFileURL(resolve("index.html")).href);
   await page.locator(".site").first().waitFor({ timeout: 5000 });
   assert.deepEqual(await page.evaluate(() => records.snapshot()), {
-    sparkflow: 2,
+    sparkflow: 3,
     items: fixture.items,
     catalog: [],
   });
+});
+
+test("field photos, circuit data, reminders, quotation snapshots and invoice history", async (t) => {
+  const p = await workspace(t);
+  const click = (action, value) =>
+    p
+      .locator(
+        '[data-action="' +
+          action +
+          '"]' +
+          (value ? '[data-value="' + value + '"]' : ""),
+      )
+      .first()
+      .click();
+  const fill = (k, v) => p.locator('[data-field="' + k + '"]').fill(v);
+  const confirm = async (action, expected) => {
+    await click(action);
+    await p.locator("dialog .primary").click();
+    await p
+      .getByRole("button", { name: expected, exact: true })
+      .first()
+      .waitFor();
+    await p.getByText("Saved locally", { exact: true }).waitFor();
+  };
+  await p.setViewportSize({ width: 360, height: 760 });
+  await click("new");
+  for (const [k, v] of Object.entries({
+    address: "Example Road",
+    postcode: "BS1 1AA",
+    client: "Sample Ltd",
+    next: "2024-03-01",
+  }))
+    await fill(k, v);
+  await click("step", "1");
+  await click("add");
+  await fill("circuits.0.location", "Garage");
+  await fill("circuits.0.impedance", "0.42");
+  await click("step", "2");
+  await click("add");
+  await fill("findings.0.note", "Sample observation");
+  await fill("findings.0.work", "Example service");
+  await fill("findings.0.cost", "53.12");
+  const png = await p.evaluate(
+    () => document.createElement("canvas").toDataURL().split(",")[1],
+  );
+  await p
+    .locator("[data-photo]")
+    .setInputFiles({
+      name: "test.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(png, "base64"),
+    });
+  await fill("findings.0.caption", "Example image");
+  await click("step", "3");
+  await p.locator("#paper img").waitFor();
+  assert.match(await p.locator("#paper").innerText(), /0.42/);
+  await p.locator("summary").click();
+  await fill("supplier", "Fictional contractor");
+  await fill("terms", "Example terms");
+  await confirm("quote", "Record acceptance");
+  await confirm("advance", "Create invoice");
+  await click("step", "2");
+  await fill("findings.0.cost", "99");
+  await click("step", "3");
+  await confirm("advance", "Record payment");
+  assert.match(await p.locator("#paper").innerText(), /£53.12/);
+  assert.ok(
+    await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  );
+  await p.emulateMedia({ media: "print" });
+  assert.ok(await p.locator("#paper").isVisible());
+  assert.ok(await p.locator("aside").isHidden());
+  await p.emulateMedia({ media: "screen" });
+  await click("advance");
+  await p.locator("dialog .primary").click();
+  await p.locator("#paper").getByText(/Paid/).waitFor();
+  await click("agenda");
+  await p
+    .getByText(/Overdue/)
+    .first()
+    .waitFor();
+  const event = p.waitForEvent("download");
+  await click("calendar");
+  assert.match(
+    await readFile(await (await event).path(), "utf8"),
+    /DTSTART;VALUE=DATE:20240301/,
+  );
+  await click("backup");
+  const snapshot = await downloadJSON(p, "export");
+  await restoreBackup(p, snapshot);
+  await p.reload();
+  await p.locator(".site").first().waitFor();
+  const rows = await p.evaluate(() => records.all());
+  assert.equal(rows.length, 2);
+  assert.equal(rows.filter((r) => r.offers[0].archived).length, 1);
+  assert.ok(
+    rows.every(
+      (r) =>
+        r.findings[0].photo.startsWith("data:image/jpeg") &&
+        r.circuits[0].impedance === "0.42" &&
+        r.offers[0].paid,
+    ),
+  );
+  const malformed = structuredClone(snapshot);
+  malformed.items[0].findings[0].photo = "invalid";
+  await click("backup");
+  p.once("dialog", (dialog) => dialog.accept());
+  await upload(p, malformed);
+  assert.equal((await p.evaluate(() => records.all())).length, 2);
+  await restoreBackup(p, { sparkflow: 2, items: fixture.items, catalog: [] });
+  assert.equal((await p.evaluate(() => records.all())).length, 3);
 });

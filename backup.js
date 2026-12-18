@@ -23,8 +23,28 @@ function restore(data, { blank, circuit, finding }) {
       throw Error("Invalid inspection entries");
     const r = pick(blank(), source);
     if (!validDate(r.date) || !validDate(r.next)) throw Error();
-    r.circuits = source.circuits.map((c) => pick({ ...circuit }, c));
-    r.findings = source.findings.map((f) => pick({ ...finding }, f));
+    function optionalFields(template, input, keys) {
+      const out = pick({ ...template }, input);
+      for (const key of keys)
+        if (key in input) {
+          if (typeof input[key] !== "string") throw Error("Invalid field");
+          out[key] = input[key];
+        }
+      return out;
+    }
+    checkPhotoBudget(source.findings);
+    r.circuits = source.circuits.map((c) =>
+      optionalFields(circuit, c, Object.keys(measurements)),
+    );
+    r.findings = source.findings.map((f) =>
+      optionalFields(finding, f, ["photo", "caption"]),
+    );
+    for (const key of ["supplier", "terms"])
+      if (key in source) {
+        if (typeof source[key] !== "string") throw Error();
+        r[key] = source[key];
+      }
+    if ("offers" in source) r.offers = archivedOffers(source.offers, validDate);
     r.revision = 1;
     return r;
   });
