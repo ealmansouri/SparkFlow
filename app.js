@@ -54,6 +54,7 @@ function blank() {
     findings: [],
   };
 }
+let catalog = [];
 let items = [],
   active = null,
   page = "list",
@@ -157,6 +158,7 @@ function list() {
         : "Manage your electrical inspection reports.",
       button("new", "New inspection", "plus", "primary"),
     ) +
+      (props ? renderEntries("property") + "<h2>Previous visits</h2>" : "") +
       (items.length
         ? ""
         : `<div class="notice">${icon("info")} Sample workspace · Example records disappear when you add your first inspection.</div>`) +
@@ -237,6 +239,7 @@ function edit() {
     const name = step === 1 ? "circuits" : "findings",
       label = step === 1 ? "circuit" : "observation";
     body =
+      (step === 2 ? libraryPicker() : "") +
       r[name]
         .map((item, i) => {
           const input = (key, title, type) =>
@@ -248,10 +251,14 @@ function edit() {
               input("result", "Test notes and readings with units", "area")
             : input("note", "Inspector observation", "area") +
               input("work", "Proposed remedial work") +
-              input("cost", "Estimate (£)")
+              input("cost", "Estimate (£)") +
+              (entriesOf("price").length
+                ? button("apply-price", "Apply selected price", "tag", "", i)
+                : "")
         }</div></div>`;
         })
-        .join("") + button("add", "Add " + label, "plus");
+        .join("") +
+      button("add", "Add " + label, "plus");
   }
   if (step === 3)
     body =
@@ -268,11 +275,6 @@ function edit() {
     ${step < 3 ? button("step", "Next", "arrow-right", "primary", step + 1) : button("list", "Done", "check", "primary")}</div>
     <p>Working notes only. No official certificate or electrical sign-off is issued.</p>`,
   );
-}
-function pence(value) {
-  return /^\d{1,8}(\.\d{1,2})?$/.test(value)
-    ? Math.round(Number(value) * 100)
-    : null;
 }
 function paper(r) {
   const report = documentType === "Report";
@@ -313,10 +315,11 @@ function backup() {
     <h2>${items.length} local inspection${items.length === 1 ? "" : "s"}</h2>
     <p>Records live only in this browser profile. Clearing site data or moving the app could make them inaccessible. Export regularly and keep the unencrypted file private.</p>
     <div class="tools">${button("export", "Export JSON", "download", "primary")}${button("import", "Restore copies", "upload")}</div>
-    <p>Restoring adds each record as a new draft. Existing records are preserved.</p></article>`,
+    <p>Exports include customers, properties and library entries. Restoring creates copies and makes every imported inspection a draft. Existing records are preserved.</p></article>`,
   );
 }
 function confirmAction(message, label) {
+  modal.oncancel = null;
   modal.innerHTML = `<form method="dialog"><h2>${esc(message)}</h2><div class="line"><button value="cancel" autofocus>Cancel</button><button class="primary" value="ok">${esc(label)}</button></div></form>`;
   modal.returnValue = "";
   modal.showModal();
@@ -331,19 +334,29 @@ $("#import").onchange = async (e) => {
   // Keep navigation from replacing the active screen during file I/O.
   $("main").inert = $("aside").inert = true;
   try {
-    const copies = restore(JSON.parse(await file.text()), {
-      blank,
-      circuit,
-      finding,
-    });
+    const data = JSON.parse(await file.text());
+    const entries = data.sparkflow === 2 ? copyCatalog(data.catalog) : [];
+    const copies = restore(
+      data.sparkflow === 2 ? { sparkflow: 1, items: data.items } : data,
+      {
+        blank,
+        circuit,
+        finding,
+      },
+    );
     if (
       !(await confirmAction(
-        "Restore " + copies.length + " draft copies?",
+        "Restore " +
+          copies.length +
+          " draft copies and " +
+          entries.length +
+          " directory or library entries?",
         "Restore",
       ))
     )
       return;
-    await records.addMany(copies);
+    await records.addMany(copies, entries);
+    catalog = catalog.concat(entries);
     items = items.concat(copies);
     backup();
     setStatus("Restored locally");
@@ -379,9 +392,9 @@ document.addEventListener("input", (e) => {
     }
   }
 });
-function download(items, suffix = "") {
+function download(data, suffix = "") {
   const url = URL.createObjectURL(
-    new Blob([JSON.stringify({ sparkflow: 1, items })], {
+    new Blob([JSON.stringify(data)], {
       type: "application/json",
     }),
   );
@@ -395,14 +408,71 @@ async function act(action, value) {
   await saves.drain();
   if (saves.dirty) {
     if (action === "retry") return persist();
-    if (action === "recover") return download([active], "-draft");
+    if (action === "recover")
+      return download({ sparkflow: 1, items: [active] }, "-draft");
     $("#recovery").scrollIntoView({ block: "center" });
     $('#recovery [data-action="retry"]').focus();
     return;
   }
   const record = [...items, ...examples].find((i) => i.id === value);
   const group = step === 1 ? "circuits" : "findings";
+  const entry = catalog.find((c) => c.id === value);
   switch (action) {
+    case "directory":
+    case "library":
+      page = action;
+      directory();
+      break;
+    case "create-entry":
+      return entryForm(value);
+    case "edit-entry":
+      return entryForm(entry.kind, entry);
+    case "delete-entry":
+      return deleteEntry(entry);
+    case "visit":
+      active = {
+        ...blank(),
+        address: entry.address,
+        postcode: entry.postcode,
+        client: customerName(entry.customerId),
+      };
+      items.push(active);
+      step = 0;
+      documentType = "Report";
+      persist();
+      edit();
+      break;
+    case "apply-price": {
+      const price = catalog.find((row) => row.id === $("#price").value);
+      const target = active.findings[Number(value)];
+      if (
+        !(await confirmAction(
+          "Set work and price to " +
+            price.work +
+            " · " +
+            money(pence(price.cost)) +
+            "? The observation note will be kept.",
+          "Apply",
+        ))
+      )
+        return;
+      target.work = price.work;
+      target.cost = price.cost;
+      changed();
+      edit();
+      break;
+    }
+    case "use-entry": {
+      const source = catalog.find((c) => c.id === $("#" + value).value);
+      active.findings.push({
+        note: source.note ?? "",
+        work: source.work,
+        cost: source.cost,
+      });
+      changed();
+      edit();
+      break;
+    }
     case "list":
     case "properties":
       page = action;
@@ -421,7 +491,7 @@ async function act(action, value) {
       $("#import").click();
       break;
     case "export":
-      download(await records.all());
+      download(await records.snapshot());
       break;
     case "new":
     case "repeat":
@@ -527,7 +597,10 @@ async function act(action, value) {
 }
 async function start() {
   try {
-    await records.open();
+    await records.open(() =>
+      setStatus("Close other SparkFlow tabs to upgrade", true),
+    );
+    catalog = await records.catalog();
     items = await records.all();
     const recovery = await journal.start(items, { blank, circuit, finding });
     if (recovery.count || recovery.failed) {

@@ -433,6 +433,7 @@ dialog::backdrop {
     font-size: 20px;
   }
   nav {
+    flex-wrap: wrap;
     display: flex;
     margin-top: 8px;
   }
@@ -530,7 +531,14 @@ dialog::backdrop {
 }
 @media print {
   body:has(#paper)
-    :is(aside, header, #recovered, #recovery, section > :not(article), article > :not(#paper)) {
+    :is(
+      aside,
+      header,
+      #recovered,
+      #recovery,
+      section > :not(article),
+      article > :not(#paper)
+    ) {
     display: none;
   }
   body,
@@ -548,5 +556,57 @@ dialog::backdrop {
   }
   #paper p {
     break-inside: avoid;
+  }
+}
+.catalog {
+  margin-bottom: 20px;
+}
+.catalog-row,
+.actions,
+.catalog .heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.catalog-row {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+}
+.catalog-row > div,
+.actions label {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.actions label {
+  flex: 1 1 190px;
+}
+.actions select {
+  width: 100%;
+}
+.editor > .actions {
+  margin: 12px 0;
+  align-items: end;
+}
+.entry-form {
+  display: grid;
+  gap: 14px;
+}
+.entry-form label {
+  min-width: 0;
+}
+dialog {
+  max-height: 90vh;
+  overflow: auto;
+}
+@media (max-width: 540px) {
+  nav {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  nav button {
+    justify-content: center;
   }
 }

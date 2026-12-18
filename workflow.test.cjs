@@ -17,20 +17,27 @@ test("restart after failed save retains draft through a failed recovery write", 
   });
   async function launch(blockRestore = false) {
     context = await chromium.launchPersistentContext(profile, {
-      channel: "msedge", headless: true, offline: true,
+      channel: "msedge",
+      headless: true,
+      offline: true,
     });
     const page = await context.newPage();
     page.setDefaultTimeout(5000);
-    if (blockRestore) await page.addInitScript(() => {
-      IDBObjectStore.prototype.add = () => { throw Error("Storage full"); };
-    });
+    if (blockRestore)
+      await page.addInitScript(() => {
+        IDBObjectStore.prototype.add = () => {
+          throw Error("Storage full");
+        };
+      });
     await page.goto(pathToFileURL(resolve("index.html")).href);
     await page.locator(".site").first().waitFor();
     return page;
   }
   const first = await launch();
   await first.evaluate(() => {
-    records.save = async () => { throw Error("Storage full"); };
+    records.save = async () => {
+      throw Error("Storage full");
+    };
   });
   await first.locator('[data-action="new"]').first().click();
   await first.locator('[data-field="address"]').fill("Restart example");
@@ -41,7 +48,10 @@ test("restart after failed save retains draft through a failed recovery write", 
   assert.deepEqual(await blocked.evaluate(() => records.all()), []);
   await context.close();
   const reopened = await launch();
-  assert.match(await reopened.locator(".site").innerText(), /Restart example.*Recovered/s);
+  assert.match(
+    await reopened.locator(".site").innerText(),
+    /Restart example.*Recovered/s,
+  );
   assert.equal(await reopened.locator(".site").count(), 1);
 });
 
@@ -142,13 +152,11 @@ test("offline inspection, mobile layout, storage, printing and recovery", async 
     JSON.parse(buffer).items[0].circuits[0].result,
     "Test <example>",
   );
-  await p
-    .locator("#import")
-    .setInputFiles({
-      name: "backup.json",
-      mimeType: "application/json",
-      buffer,
-    });
+  await p.locator("#import").setInputFiles({
+    name: "backup.json",
+    mimeType: "application/json",
+    buffer,
+  });
   await p.locator("dialog .primary").click();
   await p.getByText("Restored locally").waitFor();
   await click("list");
@@ -173,10 +181,16 @@ test("offline inspection, mobile layout, storage, printing and recovery", async 
   await other.locator("#saved.error").waitFor({ timeout: 3000 });
   await other.getByText("Edit conflict").waitFor();
   const recovery = await downloadJSON(other, "recover");
-  assert.deepEqual(recovery.items.map((r) => r.address), ["Conflicting edit"]);
+  assert.deepEqual(
+    recovery.items.map((r) => r.address),
+    ["Conflicting edit"],
+  );
   await p.reload();
   await p.locator(".site").first().waitFor();
-  assert.equal(await p.getByText("Conflicting edit", { exact: false }).count(), 0);
+  assert.equal(
+    await p.getByText("Conflicting edit", { exact: false }).count(),
+    0,
+  );
   await other.close();
   await p.reload();
   await p.locator("#recovered").waitFor();
@@ -210,9 +224,14 @@ test("aborted write keeps edits available for download and retry", async (t) => 
   await p.getByText("Save failed", { exact: true }).waitFor();
   await p.locator('[data-action="list"]').first().click();
   assert.equal(await address.inputValue(), "Recover me");
-  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.ok(
+    await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  );
   assert.equal((await p.evaluate(() => records.all()))[0].address, "");
-  assert.equal((await downloadJSON(p, "recover")).items[0].address, "Recover me");
+  assert.equal(
+    (await downloadJSON(p, "recover")).items[0].address,
+    "Recover me",
+  );
   await p.getByText("Retry save").click();
   await p.getByText("Saved locally").waitFor();
   assert.ok(await p.locator("#recovery").isHidden());
@@ -229,7 +248,9 @@ test("closing during rapid edits recovers the latest input exactly once", async 
     const save = records.save;
     records.save = async (record) => {
       await save(record);
-      await new Promise((resolve) => { window.release = resolve; });
+      await new Promise((resolve) => {
+        window.release = resolve;
+      });
     };
   });
   const address = p.locator('[data-field="address"]');
@@ -246,7 +267,10 @@ test("closing during rapid edits recovers the latest input exactly once", async 
   await next.reload();
   await next.locator(".site").first().waitFor();
   const stored = await next.evaluate(() => records.all());
-  assert.deepEqual(stored.map((r) => r.address).sort(), ["Committed", "Latest edit"]);
+  assert.deepEqual(stored.map((r) => r.address).sort(), [
+    "Committed",
+    "Latest edit",
+  ]);
   assert.ok(await next.locator("#recovered").isHidden());
 });
 
@@ -287,7 +311,9 @@ test("v1 restore, malformed batches, rollback and fresh cross-tab export", async
     assert.match((await alert).message(), /Could not restore/);
   }
   // First add is valid, second lacks a key. Neither may commit.
-  await assert.rejects(p.evaluate(() => records.addMany([{ id: "partial" }, {}])));
+  await assert.rejects(
+    p.evaluate(() => records.addMany([{ id: "partial" }, {}])),
+  );
   await p.reload();
   await p.locator(".site").first().waitFor();
   assert.deepEqual(await p.evaluate(() => records.all()), snapshot.items);
@@ -295,4 +321,149 @@ test("v1 restore, malformed batches, rollback and fresh cross-tab export", async
   await p.locator('[data-action="step"][data-value="3"]').first().click();
   await p.getByRole("button", { name: "Estimate", exact: true }).click();
   assert.match(await p.locator("#paper").innerText(), /£13.10/);
+});
+
+test("directory and library snapshots, linked restore and conflict protection", async (t) => {
+  const p = await workspace(t);
+  await p.setViewportSize({ width: 360, height: 760 });
+  const click = (action, value) =>
+    p
+      .locator(
+        '[data-action="' +
+          action +
+          '"]' +
+          (value ? '[data-value="' + value + '"]' : ""),
+      )
+      .first()
+      .click();
+  async function form(fields) {
+    for (const [key, val] of Object.entries(fields)) {
+      const el = p.locator('dialog [name="' + key + '"]');
+      if (key === "customerId") await el.selectOption({ label: val });
+      else await el.fill(val);
+    }
+    await p.locator("dialog .primary").click();
+    await p.locator("dialog").waitFor({ state: "hidden" });
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+  }
+  await click("directory");
+  await click("create-entry", "customer");
+  await form({ name: "Example Firm", phone: "01234" });
+  await click("create-entry", "property");
+  await form({
+    address: "Test Street",
+    postcode: "BS1 1AA",
+    customerId: "Example Firm",
+  });
+  await assert.rejects(
+    p.evaluate(async () =>
+      records.save(
+        (await records.catalog()).find((c) => c.kind === "customer"),
+        true,
+        "catalog",
+      ),
+    ),
+  );
+  await click("library");
+  await click("create-entry", "template");
+  await form({
+    title: "Fixture",
+    note: "Example <note>",
+    work: "Task",
+    cost: "12.34",
+  });
+  await click("create-entry", "price");
+  await form({ work: "Labour", cost: "5.20" });
+  await p.reload();
+  await click("properties");
+  await click("visit");
+  assert.equal(
+    await p.locator('[data-field="client"]').inputValue(),
+    "Example Firm",
+  );
+  await click("step", "2");
+  await click("use-entry", "template");
+  await click("use-entry", "price");
+  await click("step", "3");
+  await click("document", "Estimate");
+  assert.match(await p.locator("#paper").innerText(), /£17.54/);
+  await click("step", "2");
+  await click("apply-price", "0");
+  await p.locator("dialog .primary").click();
+  await p.waitForFunction(
+    () =>
+      document.querySelector('[data-field="findings.0.cost"]').value === "5.20",
+  );
+  await p.getByText("Saved locally").waitFor();
+  assert.equal(
+    await p.locator('[data-field="findings.0.cost"]').inputValue(),
+    "5.20",
+  );
+  assert.ok(
+    await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  );
+  await click("library");
+  const price = await p.evaluate(() => catalog.find((c) => c.kind === "price"));
+  await click("edit-entry", price.id);
+  await form({ cost: "99" });
+  await assert.rejects(
+    p.evaluate((row) => records.save(row, false, "catalog"), price),
+  );
+  await click("backup");
+  const data = await downloadJSON(p, "export");
+  assert.equal(data.sparkflow, 2);
+  assert.equal(data.items[0].findings[1].cost, "5.20");
+  assert.equal(data.items[0].findings[0].note, "Example <note>");
+  assert.equal(data.catalog.length, 4);
+  await restoreBackup(p, data);
+  const restored = await p.evaluate(() => records.snapshot());
+  const copies = restored.catalog.filter(
+    (row) => !data.catalog.some((old) => old.id === row.id),
+  );
+  assert.equal(copies.length, 4);
+  assert.equal(
+    copies.find((c) => c.kind === "property").customerId,
+    copies.find((c) => c.kind === "customer").id,
+  );
+  await assert.rejects(
+    p.evaluate(async () =>
+      records.addMany([{ id: "rollback" }], await records.catalog()),
+    ),
+  );
+  assert.deepEqual(await p.evaluate(() => records.snapshot()), restored);
+});
+
+test("opening a version 1 database preserves the original inspection", async (t) => {
+  const browser = await chromium.launch({ channel: "msedge", headless: true });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ offline: true });
+  const page = await context.newPage();
+  await page.goto(pathToFileURL(resolve("README.md")).href);
+  await page.evaluate(
+    (row) =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open("sparkflow-local", 1);
+        request.onupgradeneeded = () =>
+          request.result
+            .createObjectStore("inspections", { keyPath: "id" })
+            .add(row);
+        request.onsuccess = () => {
+          request.result.close();
+          resolve();
+        };
+        request.onerror = () => reject(request.error);
+      }),
+    fixture.items[0],
+  );
+  await page.goto(pathToFileURL(resolve("index.html")).href);
+  await page.locator(".site").first().waitFor({ timeout: 5000 });
+  assert.deepEqual(await page.evaluate(() => records.snapshot()), {
+    sparkflow: 2,
+    items: fixture.items,
+    catalog: [],
+  });
 });

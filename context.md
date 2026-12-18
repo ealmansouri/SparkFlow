@@ -15,9 +15,9 @@ The repository contains a local note-taking and estimating prototype for fictiti
 | Area | What exists |
 | --- | --- |
 | Shell | `index.html` loads local Lucide icons and plain scripts. `style.css` handles responsive screens and print. No build or server is required. |
-| Workflow | `app.js` owns forms, queued saves, search, examples, review labels, estimates and print views. Client and property details live on inspections. Circuits and observations are free text. |
-| Persistence | `storage.js` uses IndexedDB `sparkflow-local` version 1, store `inspections`, keyed by UUID. Save and delete compare revisions transactionally. A stale tab can export its work before reloading. |
-| Recovery | Manual unencrypted JSON with `{ sparkflow: 1, items: [...] }`. Restore adds fresh draft copies in one transaction. Repeating an import creates duplicates. Browser profile or file location changes can strand data. |
+| Workflow | `app.js` owns forms, queued saves, search, examples, review labels, estimates and print views. Customer and property records live in the directory. Inspections retain snapshots of client name and address. Circuits and observations are free text. |
+| Persistence | `storage.js` uses IndexedDB `sparkflow-local` version 2, stores `catalog` and `inspections`, keyed by UUID. Save and delete compare revisions transactionally. A stale tab can export its work before reloading. |
+| Recovery | Manual unencrypted v2 JSON with items and catalog. v1 imports and single-draft downloads remain supported. Restore adds fresh draft copies in one transaction. Repeating an import creates duplicates. Browser profile or file location changes can strand data. |
 | Tests | `workflow.test.cjs` runs through Node's test runner and Playwright Core in offline Edge, including print layout, reload, restore, repeat visits and a two-tab conflict. |
 
 There is no backend, identity, cloud backup, multi-device sync, formal approval or official certificate. Browser printing produces notes and estimates. The next visit date sends no reminder.
@@ -72,6 +72,12 @@ Advance on evidence. The phases below describe proposed work, not released featu
 | 5. Complete the customer journey | Link findings to quotations and invoices. Add scheduled inspection reminders and delivery history. | Accepted totals remain stable. Rescheduling suppresses obsolete reminders. Retries cannot duplicate invoices or sends. |
 | 6. Prepare paid launch | Pilot transparent subscriptions, seat management, export and cancellation. Review accessibility, support and incident procedures. | Trial, renewal, payment failure and cancellation are tested. Firms can recover and export work. Pilot feedback supports pricing and release. |
 
-**Phase 1 progress** — The offline tests now cover aborted writes, retry, conflicting edits, single-draft recovery, fresh cross-tab exports, malformed imports, transaction rollback and totals from `fixtures/v1.json`. Import validation lives in `backup.js`. Storage and JSON remain at version 1. recovery.js journals pending edits synchronously in localStorage. Web Locks exclude live tabs. Startup validates abandoned snapshots and adds separate drafts, retaining snapshots on failed recovery. No database migration is needed. Offline tests cover rapid edits, conflicts and restarting Edge after failed writes. Recovery depends on available browser storage.
+**Phase 1 progress** — The offline tests now cover aborted writes, retry, conflicting edits, single-draft recovery, fresh cross-tab exports, malformed imports, transaction rollback and totals from `fixtures/v1.json`. Import validation lives in `backup.js`. The original recovery release used version 1. recovery.js journals pending edits synchronously in localStorage. Web Locks exclude live tabs. Startup validates abandoned snapshots and adds separate drafts, retaining snapshots on failed recovery. No database migration is needed. Offline tests cover rapid edits, conflicts and restarting Edge after failed writes. Recovery depends on available browser storage.
 
-**Next engineering task** — Isolate the save queue from UI updates and measure synchronous journal costs for large inspections. A hosted origin cannot assume access to the existing file-based database, so keep the manual export route available throughout migration.
+**Next engineering task** — Measure journal cost on large inspections and validate the workflow with electricians. A hosted origin cannot assume access to the existing file-based database, so keep the manual export route available throughout migration.
+
+## Local architecture checkpoint
+
+The TypeScript save queue serialises inspection writes and skips superseded pending edits. The typed catalog handles customers, linked properties, reusable observation templates and price-book rows. The existing file-based JavaScript UI loads compiled classic scripts from dist. This allows incremental migration without requiring a local server. The IndexedDB v2 upgrade adds one store and preserves existing inspections. Full exports and restores span both stores atomically. See README.md for rollback.
+
+Directory edits are manual saves. Visits and estimate lines copy values. Live links from historical inspections, hosted services, authentication, AI and device sync remain future work.
