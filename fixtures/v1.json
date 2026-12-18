@@ -1,0 +1,24 @@
+{
+  "sparkflow": 1,
+  "items": [
+    {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "revision": 8,
+      "updated": 1709208000000,
+      "status": "Reviewed",
+      "address": "1 Fictional Lane",
+      "postcode": "BS1 1AA",
+      "client": "Example",
+      "inspector": "Test inspector",
+      "date": "2024-02-29",
+      "next": "",
+      "scope": "Synthetic fixture",
+      "summary": "Sample summary",
+      "circuits": [{ "name": "DB1", "result": "Notes <example>" }],
+      "findings": [
+        { "note": "First note", "work": "Example A", "cost": "12.35" },
+        { "note": "Second note", "work": "Example B", "cost": "0.75" }
+      ]
+    }
+  ]
+}

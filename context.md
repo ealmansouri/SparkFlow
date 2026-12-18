@@ -1,0 +1,77 @@
+# SparkFlow product and engineering context
+
+## Product direction
+
+Build a premium, mobile-first subscription service for UK electricians, from sole traders to firms with supervisors. The opportunity comes from reported frustrations with iCertifi and NICEIC software around usability, lost work, synchronisation and pricing. Validate these assumptions with electricians before setting prices.
+
+The key field test is whether an electrician can start a visit, lose connectivity, close and reopen the app, finish the inspection and hand it to a supervisor without retyping or losing work. Make the save state obvious throughout. Prioritise this journey over feature breadth.
+
+The full journey links a customer and property to repeat inspections, structured certification, professional PDF reports, remedial quotes, invoices and reminders. Keep pricing transparent and make it easy for firms to export their work.
+
+## Current baseline · 0.1.0
+
+The repository contains a local note-taking and estimating prototype for fictitious data. See [README.md](README.md) for operation and [AGENTS.md](AGENTS.md) for working rules.
+
+| Area | What exists |
+| --- | --- |
+| Shell | `index.html` loads local Lucide icons and plain scripts. `style.css` handles responsive screens and print. No build or server is required. |
+| Workflow | `app.js` owns forms, queued saves, search, examples, review labels, estimates and print views. Client and property details live on inspections. Circuits and observations are free text. |
+| Persistence | `storage.js` uses IndexedDB `sparkflow-local` version 1, store `inspections`, keyed by UUID. Save and delete compare revisions transactionally. A stale tab can export its work before reloading. |
+| Recovery | Manual unencrypted JSON with `{ sparkflow: 1, items: [...] }`. Restore adds fresh draft copies in one transaction. Repeating an import creates duplicates. Browser profile or file location changes can strand data. |
+| Tests | `workflow.test.cjs` runs through Node's test runner and Playwright Core in offline Edge, including print layout, reload, restore, repeat visits and a two-tab conflict. |
+
+There is no backend, identity, cloud backup, multi-device sync, formal approval or official certificate. Browser printing produces notes and estimates. The next visit date sends no reminder.
+
+## Proposed production architecture
+
+These are design defaults for future implementation. No framework, hosting provider, subscription price or launch date has been committed.
+
+### Deployment and boundaries
+
+- **Client** — Move incrementally to a TypeScript progressive web app over HTTPS. Cache the versioned app shell for offline launch. Keep working records and pending writes in IndexedDB. Separate domain rules, screen state and storage adapters before replacing screens. Test offline storage durability on intended phones before committing to web-only delivery.
+- **Service** — Start with a modular TypeScript application exposing a versioned HTTP API and a background worker from the same codebase. A single transactional database keeps revisions, permissions and document transitions consistent. Split services only when measured load or operational needs justify it.
+- **Storage** — Use managed PostgreSQL for shared records and private object storage for PDFs and future attachments. Commit job requests alongside business changes in a transactional outbox. Workers retry safely using stable job IDs, record failures and support replay.
+- **Identity** — Use managed authentication and individual accounts. A firm is a tenant. Membership grants scoped permissions for administration, inspection and supervision. Derive access from authenticated membership on every request. Enforce tenant boundaries in database policies, foreign keys, jobs and file access. Test cross-firm denial.
+
+### Data ownership
+
+| Module | Owns and protects |
+| --- | --- |
+| Directory | Customers, properties and their relationships over time. Use stable IDs. Preserve the client and site details recorded for each visit. |
+| Inspections | Visits, versioned form definitions, boards, circuits, readings, observations and revision history. Copy contact details for repeat visits, never readings or findings. |
+| Certification | Submitted snapshots, reviewer decisions, issue history and PDF artefacts. Bind approval to an exact revision, actor and timestamp. Preserve issued originals and link amendments. |
+| Remedials | Quote lines linked to observations, accepted quote snapshots and invoices. Keep agreed prices independent of later edits. |
+| Reminders | Due dates, preferences, delivery attempts and cancellation. Deduplicate per visit, recipient and reminder window. |
+| Subscriptions | Firm plans, seats and entitlements. Reconcile verified provider events idempotently. Keep SaaS billing separate from invoices electricians send customers. |
+
+### Offline write and recovery contract
+
+1. Save the draft and a pending operation atomically on the device. Include a stable operation ID, record ID, base server revision and payload. Track local edit sequence separately. Distinguish unsaved, saved on device, pending sync, synced, conflict and failed states.
+2. Retry on launch, reconnect and manual request. Send operations in record order. The API rechecks membership and validates the operation. In one transaction, deduplicate retries, compare revisions, persist the change and audit entry, and record the acknowledgement. A lost response must be safe to retry.
+3. Advance the local acknowledgement only for the confirmed operation. Preserve later local edits. Pull changes by tenant-scoped cursor, including deletion markers. Commit changes and cursor together. Never replace pending edits during refresh or full resync.
+4. On stale revision or concurrent deletion, retain both versions and let the user compare, reconcile or save a separate draft. On revoked access, stop sync and protect pending work from other accounts. Require online authorisation for approval and issue.
+5. **Sync and backup have separate failure modes.** Unsynced work exists only on the device. Automate encrypted database backups, point-in-time recovery and protected object versions. Define acceptable data loss and recovery time before pilot. Rehearse isolated restores and verify record counts, revisions and PDF hashes against those targets.
+
+### Certification and operational safeguards
+
+- Before implementing formal certification, have a qualified UK practitioner validate current requirements, structured schedules, terminology, layouts, sign-off rules and representative examples. Record the reviewed form version and acceptance evidence. Start with one agreed certificate type. Never present prototype notes as an EICR.
+- Proposed flow runs from draft to submitted, then returned for changes or approved, then issued. Changes invalidate prior approval. Generate PDFs from immutable snapshots and pinned templates. Store the exact file, template version and checksum. Test long schedules, page breaks and missing fields.
+- Before live data, review privacy, data retention, deletion, device loss, offline access expiry and account switching. Encrypt transport and stored data, restrict access to backups and keep secrets outside the client. Prevent sensitive records entering diagnostics.
+- Separate development, staging and production. Automate tests, compatible migrations and rollback checks. Monitor failed saves, oldest pending operation, conflicts, job failures and backup age. Assign incident owners and rehearse recovery before rollout.
+
+## Delivery roadmap
+
+Advance on evidence. The phases below describe proposed work, not released features.
+
+| Phase | Deliverable | Exit evidence |
+| --- | --- | --- |
+| 1. Protect the prototype | Capture synthetic v1 fixtures, isolate validation and persistence from rendering, add failure tests. Interview electricians about field work and pricing. | Existing offline suite passes. Failed writes remain recoverable. Invalid imports leave records intact. Valid imports preserve notes and totals. |
+| 2. Establish the hosted foundation | Introduce typed contracts, firm accounts, directory, API, database migrations and automated backup in staging. Build an explicit v1 import with preview and reconciliation. | Two firms cannot read each other's data. A synthetic migration and restore reconcile. Users can retain the original local copy. |
+| 3. Prove offline reliability | Ship an offline inspection draft through the full sync path. Exercise upgrades, device restart, storage pressure, expired sessions and concurrent edits. | Two devices converge after reconnect. Duplicate retries create no duplicate work. Conflicting edits survive. Recovery drills meet agreed targets. |
+| 4. Validate certification | Apply practitioner review before building the first structured workflow, supervisor permissions and versioned PDF release. | Practitioner accepts representative outputs. Unauthorised and stale approvals fail. Issued originals remain retrievable after amendment. |
+| 5. Complete the customer journey | Link findings to quotations and invoices. Add scheduled inspection reminders and delivery history. | Accepted totals remain stable. Rescheduling suppresses obsolete reminders. Retries cannot duplicate invoices or sends. |
+| 6. Prepare paid launch | Pilot transparent subscriptions, seat management, export and cancellation. Review accessibility, support and incident procedures. | Trial, renewal, payment failure and cancellation are tested. Firms can recover and export work. Pilot feedback supports pricing and release. |
+
+**Phase 1 progress** — The offline tests now cover aborted writes, retry, conflicting edits, single-draft recovery, fresh cross-tab exports, malformed imports, transaction rollback and totals from `fixtures/v1.json`. Import validation lives in `backup.js`. Storage and JSON remain at version 1. The recovery download is manual and unsaved edits can still be lost if the tab closes.
+
+**Next engineering task** — Exercise rapid input and interrupted saves with delayed transactions before isolating the save queue from UI updates. A hosted origin cannot assume access to the existing file-based database, so keep the manual export route available throughout migration.

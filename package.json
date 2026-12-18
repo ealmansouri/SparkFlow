@@ -1,0 +1,16 @@
+{
+  "name": "sparkflow",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first UK electrical inspection workspace",
+  "scripts": {
+    "test": "node --test workflow.test.cjs"
+  },
+  "dependencies": {
+    "lucide": "^1.94.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3"
+  }
+}

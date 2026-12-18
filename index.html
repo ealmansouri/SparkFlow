@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SparkFlow · Inspection workspace</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="node_modules/lucide/dist/umd/lucide.min.js"></script>
+    <script defer src="storage.js"></script>
+    <script defer src="backup.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <aside>
+      <div class="brand">
+        <b><i data-lucide="zap"></i></b>SparkFlow
+      </div>
+      <nav>
+        <button data-action="list">
+          <i data-lucide="clipboard-list"></i>Inspections
+        </button>
+        <button data-action="properties">
+          <i data-lucide="house"></i>Properties
+        </button>
+        <button data-action="backup">
+          <i data-lucide="database-backup"></i>Backups
+        </button>
+      </nav>
+      <div class="foot">
+        <i data-lucide="hard-drive"></i> Local workspace<br /><small
+          >Stored in this browser only</small
+        >
+      </div>
+    </aside>
+    <main>
+      <header>
+        <span id="trail">Workspace</span
+        ><span id="saved" role="status">Opening local records…</span>
+      </header>
+      <div id="recovery" hidden>
+        <p role="alert"></p>
+        <div class="tools">
+          <button data-action="retry">Retry save</button>
+          <button data-action="recover">Download draft</button>
+        </div>
+      </div>
+      <section id="screen"></section>
+    </main>
+    <dialog id="modal"></dialog>
+    <input id="import" type="file" accept=".json" hidden />
+    <noscript>Enable JavaScript to use SparkFlow.</noscript>
+  </body>
+</html>
