@@ -90,3 +90,42 @@ async function commercialAction(action, index) {
   changed();
   edit();
 }
+function sales() {
+  page = "sales";
+  active = null;
+  const docs = items
+    .flatMap((r) =>
+      (r.offers || []).map((q, i) => ({ r, q, i, total: offerTotal(q.lines) })),
+    )
+    .filter((d) => !d.q.archived)
+    .sort((a, b) =>
+      (b.q.invoice || b.q.issued).localeCompare(a.q.invoice || a.q.issued),
+    );
+  const sum = (include) =>
+    money(
+      docs.filter((d) => include(d.q)).reduce((total, d) => total + d.total, 0),
+    );
+  show(
+    "Sales",
+    heading(
+      "Sales",
+      "Local quotations and invoices. Reference copies are excluded.",
+    ) +
+      `<div class="balance"><div>Awaiting acceptance<b>${sum((q) => !q.accepted)}</b></div><div>To invoice<b>${sum((q) => q.accepted && !q.invoice)}</b></div><div>Unpaid<b>${sum((q) => q.invoice && !q.paid)}</b></div></div>
+    <article class="editor">${
+      docs
+        .map(
+          ({
+            r,
+            q,
+            i,
+            total,
+          }) => `<div class="catalog-row"><div><strong>${esc(q.client)} · ${money(total)}</strong>
+    <p>${q.invoice ? "INV" : "Q"}-${esc(q.reference)} · ${q.paid ? "Paid" : q.invoice ? "Outstanding" : q.accepted ? "Accepted" : "Quoted"}</p><small>${esc(q.site)}</small></div>
+    ${button("sale", q.invoice ? "View invoice" : "View quotation", "arrow-right", "", r.id + "|" + i)}</div>`,
+        )
+        .join("") ||
+      "<p>Create a quotation from the Review step of an inspection.</p>"
+    }</article>`,
+  );
+}

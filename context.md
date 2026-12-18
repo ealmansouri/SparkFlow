@@ -15,12 +15,12 @@ The repository contains a local note-taking and estimating prototype for fictiti
 | Area | What exists |
 | --- | --- |
 | Shell | `index.html` loads local Lucide icons and plain scripts. `style.css` handles responsive screens and print. No build or server is required. |
-| Workflow | `app.js` owns forms, queued saves, search, examples, review labels, estimates and print views. Customer and property records live in the directory. Inspections retain snapshots of client name and address. Circuits and observations are free text. |
+| Workflow | `app.js` owns forms, queued saves, search, examples, review labels, estimates and print views. Customer and property records live in the directory. Inspections retain snapshots of client name and address. Circuit notes include optional readings. Observations support a compressed image and caption. |
 | Persistence | `storage.js` uses IndexedDB `sparkflow-local` version 2, stores `catalog` and `inspections`, keyed by UUID. Save and delete compare revisions transactionally. A stale tab can export its work before reloading. |
-| Recovery | Manual unencrypted v2 JSON with items and catalog. v1 imports and single-draft downloads remain supported. Restore adds fresh draft copies in one transaction. Repeating an import creates duplicates. Browser profile or file location changes can strand data. |
+| Recovery | Manual unencrypted v3 JSON with items and catalog. v1/v2 imports and single-draft downloads remain supported. Restore adds fresh draft copies in one transaction. Repeating an import creates duplicates. Browser profile or file location changes can strand data. |
 | Tests | `workflow.test.cjs` runs through Node's test runner and Playwright Core in offline Edge, including print layout, reload, restore, repeat visits and a two-tab conflict. |
 
-There is no backend, identity, cloud backup, multi-device sync, formal approval or official certificate. Browser printing produces notes and estimates. The next visit date sends no reminder.
+File mode remains standalone. An optional Node loopback pilot adds shared review and an installable shell. Browser printing covers notes, estimates, quotations and invoices. Visits support calendar export.
 
 ## Proposed production architecture
 
@@ -80,4 +80,13 @@ Advance on evidence. The phases below describe proposed work, not released featu
 
 The TypeScript save queue serialises inspection writes and skips superseded pending edits. The typed catalog handles customers, linked properties, reusable observation templates and price-book rows. The existing file-based JavaScript UI loads compiled classic scripts from dist. This allows incremental migration without requiring a local server. The IndexedDB v2 upgrade adds one store and preserves existing inspections. Full exports and restores span both stores atomically. See README.md for rollback.
 
-Directory edits are manual saves. Visits and estimate lines copy values. Live links from historical inspections, hosted services, authentication, AI and device sync remain future work.
+Directory edits are manual saves. Visits and estimate lines copy values. Sales documents freeze values and keep a local acceptance and payment history. Restores preserve them as archived copies. No new fields are required on legacy records.
+
+## Loopback pilot checkpoint
+
+- The browser uses a generated, content-versioned service worker shell. No team or model responses are cached. File and HTTP origins have separate databases. Migrate via version 3 export and copy restore. Never serve the repository root directly.
+- Node 26 and SQLite let us exercise a real local HTTP boundary without Docker or a managed service. This is a pilot adapter. Production still needs deployment, managed identity and tenant policies, PostgreSQL migration, protected object storage and independent recovery drills.
+- Team accounts use session tokens in memory. An IndexedDB outbox holds explicitly submitted snapshots and base versions by account. The server rejects stale submissions and records one internal decision per immutable revision. Signed-in reconnect retries are idempotent. This is snapshot handover, not automatic synchronisation of all device records. Local data is profile-wide and must be isolated before live use.
+- The service rotates two encrypted snapshots with a local key. The operational database remains plaintext. The service is bound to 127.0.0.1. See README.md for recovery. Plan events are simulations, with live charging and entitlement reconciliation outstanding.
+- Optional on-device wording assistance is disabled by default. It requires a user action and human review. It must not make technical determinations. The interpreter, model and test fixture are independent of the application build.
+- Before release, address shared-device protection, remote cursor-based sync and deletion conflicts, offsite backups, reliable notification delivery, accessibility and field testing. Practitioner verification still gates formal certification. No live payment, regulatory or third-party messaging integration has been authorised.

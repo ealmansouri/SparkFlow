@@ -511,13 +511,11 @@ test("field photos, circuit data, reminders, quotation snapshots and invoice his
   const png = await p.evaluate(
     () => document.createElement("canvas").toDataURL().split(",")[1],
   );
-  await p
-    .locator("[data-photo]")
-    .setInputFiles({
-      name: "test.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(png, "base64"),
-    });
+  await p.locator("[data-photo]").setInputFiles({
+    name: "test.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(png, "base64"),
+  });
   await fill("findings.0.caption", "Example image");
   await click("step", "3");
   await p.locator("#paper img").waitFor();
@@ -542,6 +540,10 @@ test("field photos, circuit data, reminders, quotation snapshots and invoice his
   await click("advance");
   await p.locator("dialog .primary").click();
   await p.locator("#paper").getByText(/Paid/).waitFor();
+  await click("sales");
+  await p.getByText(/Paid/).waitFor();
+  await click("sale");
+  assert.match(await p.locator("#paper").innerText(), /£53.12/);
   await click("agenda");
   await p
     .getByText(/Overdue/)

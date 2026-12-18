@@ -796,3 +796,111 @@ dd {
     break-after: avoid;
   }
 }
+#invite-code {
+  overflow-wrap: anywhere;
+}
+#team-login {
+  max-width: 480px;
+}
+aside {
+  overflow-y: auto;
+}
+@media (max-width: 740px) {
+  nav:has(#team-nav) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  nav:has(#team-nav) button {
+    font-size: 12px;
+    padding-inline: 0;
+  }
+}
+.balance {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.balance div {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  background: white;
+  color: var(--muted);
+}
+.balance b {
+  display: block;
+  color: var(--ink);
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+.finding {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+  break-inside: avoid;
+}
+.letter .parties > div {
+  min-width: 0;
+}
+@media (max-width: 740px) {
+  nav {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  nav button {
+    font-size: 12px;
+    padding-inline: 0;
+  }
+  .heading:has(+ .overview) {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 12px;
+  }
+  .heading:has(+ .overview) h1 {
+    font-size: 23px;
+  }
+  .heading:has(+ .overview) p {
+    display: none;
+  }
+  .heading:has(+ .overview) button {
+    padding: 10px;
+    font-size: 13px;
+  }
+  .overview {
+    margin: 12px 0;
+  }
+  .overview:not(:has(.resume)) {
+    display: block;
+    padding: 0;
+  }
+  .overview:not(:has(.resume)) > div {
+    display: none;
+  }
+  .overview .due {
+    width: 100%;
+    border: none;
+    min-height: 68px;
+    text-align: left;
+  }
+  .stat {
+    padding: 10px;
+  }
+  .notice {
+    padding: 9px 12px;
+  }
+}
+@media (max-width: 370px) {
+  nav button,
+  nav:has(#team-nav) button {
+    font-size: 11px;
+  }
+}
+.original {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-left: 3px solid var(--green);
+  padding-left: 10px;
+}
+.entry-form > * {
+  min-width: 0;
+}

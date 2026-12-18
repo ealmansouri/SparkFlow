@@ -1,14 +1,5 @@
 "use strict";
 
-const measurements = {
-  location: "Location / description",
-  protection: "Protective device",
-  rating: "Rating (A)",
-  continuity: "Continuity (Ω)",
-  insulation: "Insulation resistance (MΩ)",
-  impedance: "Loop impedance (Ω)",
-  trip: "RCD trip time (ms)",
-};
 function circuitDetails(c) {
   return Object.entries(measurements)
     .filter(([k]) => c[k])
@@ -19,6 +10,11 @@ function circuitDetails(c) {
     .join("");
 }
 
+function visitLimit() {
+  const limit = new Date();
+  limit.setDate(limit.getDate() + 30);
+  return dateText(dateKey(limit));
+}
 function dueVisits() {
   const limit = new Date();
   limit.setDate(limit.getDate() + 30);
@@ -33,9 +29,9 @@ function overview() {
     .sort((a, b) => b.updated - a.updated)[0];
   return `<div class="overview">
   <div><small>${icon("calendar-days")} ${dateText(dateKey())}</small>
-  <h2>${recent ? "Continue your inspection" : "Ready for a new visit"}</h2>
-  ${recent ? button("resume", recent.address || "Untitled inspection", "arrow-right", "resume", recent.id) : button("new", "Start inspection", "plus", "resume")}</div>
-  <button class="due" data-action="agenda">${icon("calendar-clock")}<span><strong>${upcoming.length}</strong> visits due within 30 days<br><small>${upcoming.filter((r) => r.next < dateKey()).length} overdue</small></span>${icon("chevron-right")}</button></div>`;
+  <h2>${recent ? "Continue your inspection" : "Today’s workspace"}</h2>
+  ${recent ? button("resume", recent.address || "Untitled inspection", "arrow-right", "resume", recent.id) : ""}</div>
+  <button class="due" data-action="agenda">${icon("calendar-clock")}<span><strong>${upcoming.length}</strong> visits due by ${visitLimit()}<br><small>${upcoming.filter((r) => r.next < dateKey()).length} overdue</small></span>${icon("chevron-right")}</button></div>`;
 }
 function agenda() {
   page = "agenda";
@@ -152,15 +148,3 @@ document.addEventListener("change", async (event) => {
     $("main").inert = $("aside").inert = false;
   }
 });
-function checkPhotoBudget(rows) {
-  let size = 0;
-  for (const row of rows) {
-    if (row.photo === undefined) continue;
-    if (
-      typeof row.photo !== "string" ||
-      (size += row.photo.length) > 2000000 ||
-      !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(row.photo)
-    )
-      throw Error("Invalid photo");
-  }
-}

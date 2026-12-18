@@ -14,12 +14,6 @@ const icon = (name) => `<i data-lucide="${name}"></i>`;
 const button = (action, label, symbol = "", style = "", value = "") =>
   `<button class="${style}" data-action="${action}" data-value="${esc(value)}">${symbol ? icon(symbol) : ""}${esc(label)}</button>`;
 const icons = () => window.lucide?.createIcons();
-const dateKey = (d = new Date()) =>
-  [
-    d.getFullYear(),
-    String(d.getMonth() + 1).padStart(2, "0"),
-    String(d.getDate()).padStart(2, "0"),
-  ].join("-");
 const dateText = (d) =>
   d
     ? new Date(d + "T12:00:00").toLocaleDateString("en-GB", {
@@ -34,26 +28,6 @@ const money = (pence) =>
   );
 const statuses = ["Draft", "In review", "Reviewed"];
 const steps = ["Site details", "Circuits", "Observations", "Review"];
-const circuit = { name: "", result: "" },
-  finding = { note: "", work: "", cost: "" };
-function blank() {
-  return {
-    id: crypto.randomUUID(),
-    revision: 0,
-    updated: Date.now(),
-    status: "Draft",
-    address: "",
-    postcode: "",
-    client: "",
-    inspector: "",
-    date: dateKey(),
-    next: "",
-    scope: "",
-    summary: "",
-    circuits: [],
-    findings: [],
-  };
-}
 let catalog = [];
 let items = [],
   active = null,
@@ -254,6 +228,7 @@ function edit() {
                 .join("") +
               input("result", "Test notes and readings with units", "area")
             : input("note", "Inspector observation", "area") +
+              writingButton(i) +
               input("work", "Proposed remedial work") +
               input("cost", "Estimate (£)") +
               (entriesOf("price").length
@@ -267,6 +242,8 @@ function edit() {
   if (step === 3)
     body =
       field("summary", "Inspector summary for the client", "area") +
+      writingButton("summary") +
+      team.controls() +
       commercialControls(r) +
       `<div class="tools">${["Report", "Estimate"].map((t) => button("document", t, "", documentType === t ? "selected" : "", t)).join("")}${button("print", "Print / Save PDF", "printer")}</div>
     <div id="paper">${paper(r)}</div><div class="tools" id="reviewActions">${reviewActions(r)}</div>`;
@@ -287,20 +264,21 @@ function paper(r) {
   let total = 0,
     incomplete = false;
   const lines = r.findings
-    .map((f) => {
-      if (report) return `<p>${esc(f.note)} — ${esc(f.work)}</p>${evidence(f)}`;
+    .map((f, i) => {
+      if (report)
+        return `<div class="finding"><b>Observation ${i + 1}</b><p>${esc(f.note || "No note recorded")}</p>${f.work ? "<small>Proposed work</small><p>" + esc(f.work) + "</p>" : ""}${evidence(f)}</div>`;
       const price = pence(f.cost);
       if (price === null || !f.work.trim()) incomplete = true;
       total += price || 0;
       return `<p>${esc(f.work || "Work unspecified")} · ${price === null ? "Price required" : money(price)}</p>`;
     })
     .join("");
-  return `<strong>SPARKFLOW / DRAFT ONLY</strong>
+  return `<div class="letter"><div class="mast"><strong>SPARKFLOW / WORKING DRAFT</strong>
     <h2>${report ? "Electrical inspection notes" : "Remedial estimate"}</h2>
-    <p>${esc(r.address)} ${esc(r.postcode)}<br>${esc(r.client)} · ${dateText(r.date)} · ${esc(r.inspector)}</p>
+    ${dateText(r.date)}</div><div class="parties"><div><small>PROPERTY</small><p>${esc(r.address)}<br>${esc(r.postcode)}</p></div><div><small>CLIENT</small><p>${esc(r.client)}</p></div><div><small>INSPECTOR</small><p>${esc(r.inspector)}</p></div></div>
     ${
       report
-        ? `<h3>Scope</h3><p>${esc(r.scope)}</p><h3>Circuits</h3>${r.circuits.map((c) => `<p>${esc(c.name)} — ${esc(c.result)}</p><dl>${circuitDetails(c)}</dl>`).join("")}
+        ? `<h3>Scope</h3><p>${esc(r.scope)}</p><h3>Circuits</h3>${r.circuits.map((c) => `<div class="finding"><b>${esc(c.name || "Unlabelled circuit")}</b><p>${esc(c.result)}</p><dl>${circuitDetails(c)}</dl></div>`).join("")}
       <h3>Observations</h3>`
         : ""
     }${lines || "<p>No observations recorded.</p>"}
@@ -309,7 +287,7 @@ function paper(r) {
         ? `<h3>Summary</h3><p>${esc(r.summary)}</p><p>Next visit · ${dateText(r.next)}</p>`
         : `<h3>${incomplete || !r.findings.length ? "Estimate incomplete" : "Estimated total · " + money(total)}</h3>`
     }
-    <small>Working draft only. This document is not an electrical certificate, formal EICR or safety assessment.</small>`;
+    <small>Working draft only. This document is not an electrical certificate, formal EICR or safety assessment.</small></div>`;
 }
 function backup() {
   page = "backup";
@@ -430,6 +408,29 @@ async function act(action, value) {
   const group = step === 1 ? "circuits" : "findings";
   const entry = catalog.find((c) => c.id === value);
   switch (action) {
+    case "simulate":
+    case "team":
+    case "signout":
+    case "invite":
+    case "submit-team":
+    case "inspect-team":
+    case "checkout":
+    case "decide":
+    case "pending":
+    case "fork":
+      return team.act(action, value);
+    case "wording":
+      return writingReview(value);
+    case "sales":
+      return sales();
+    case "sale": {
+      const [id, i] = value.split("|");
+      active = items.find((item) => item.id === id);
+      documentType = (active.offers[i].invoice ? "I" : "Q") + i;
+      step = 3;
+      edit();
+      return;
+    }
     case "agenda":
       return agenda();
     case "calendar":

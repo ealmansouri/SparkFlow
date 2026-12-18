@@ -2,3 +2,9 @@ node_modules/
 *.sparkflow.json
 *.pdf
 .DS_Store
+*.sqlite
+*.sqlite-*
+*.enc
+backup.key
+.env
+.env.*

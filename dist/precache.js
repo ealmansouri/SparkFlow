@@ -1,4 +1,4 @@
-const version = "1e3617ca789caccde1509e0f1a8e6d8ea8ae2884d2f2a16f6d6531d3e1c94f8b";
+const version = "278f7e0a8f5f60db3425a7cef141b91bc88d4d5fada72bfe0be824a440bf5403";
 const assets = [
   "index.html",
   "icon-512.png",
@@ -15,5 +15,7 @@ const assets = [
   "dist/commerce.js",
   "commerce.js",
   "fieldwork.js",
+  "team.js",
+  "writing.js",
   "app.js"
 ];

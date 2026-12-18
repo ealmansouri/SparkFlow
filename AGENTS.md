@@ -1,6 +1,6 @@
 # Working on SparkFlow
 
-**Never start a development server unless the user explicitly asks you to.** This includes preview servers and tools or tests that launch one indirectly. The current prototype and its offline test need no server.
+**Never start a development server unless the user explicitly asks you to.** This includes preview servers and tools or tests that launch one indirectly. The file-based workflow and `npm test` need no server. `npm run local` and `npm run test:hosted` start loopback servers, so only run them when explicitly authorised.
 
 ## Start each session
 
@@ -18,7 +18,7 @@
 
 ## Verify and hand over
 
-- With Node.js and Edge installed, run `npm ci` on a fresh checkout, then `npm test` for behaviour changes. Edit TypeScript in `src`, rebuild with `npm run build` and include generated `dist` scripts. The current suite builds first and opens a file URL in a disposable offline Edge context. Check the scripts again if tooling changes.
+- With Node.js and Edge installed, run `npm ci` on a fresh checkout, then `npm test` for behaviour changes. Edit TypeScript in `src`, rebuild with `npm run build` and include generated `dist` scripts. Rebuild after changing any shell asset to regenerate `dist/precache.js`. The current suite builds first and opens a file URL in a disposable offline Edge context. Check the scripts again if tooling changes.
 - Add regression coverage for changed behaviour. For persistence work, exercise reload, write failure, conflicts and restore. For UI work, check phone and desktop layouts and affected print views. Use file-based checks unless the user explicitly requests a server.
 - Keep README.md accurate for users. Update context.md when a milestone lands, a decision changes or a risk is resolved. Record the reason and migration impact of major architecture changes. Keep these instructions aligned with actual commands.
 - Report changes, checks run, skipped checks and remaining risks. Distinguish planned capabilities from verified behaviour.
