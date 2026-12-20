@@ -28,16 +28,22 @@ function entrySummary(row) {
 }
 function renderEntries(kind) {
   const title = {
-    customer: "Customers",
+    customer: "Contact list",
     property: "Saved properties",
     template: "Observation library",
     price: "Price book",
   }[kind];
+  const empty = {
+    customer:
+      "Add a customer to keep their contact details with their properties.",
+    property: "Link an address to a customer to start repeat visits from here.",
+    template:
+      "Save a frequently used observation with its suggested work and price.",
+    price: "Save a job and its price to reuse it in future estimates.",
+  }[kind];
   const rows = entriesOf(kind);
   return (
-    '<article class="editor catalog"><div class="heading"><h2>' +
-    title +
-    "</h2>" +
+    `<article class="editor catalog"><div class="heading"><h2 class="chapter">${title} <small>${rows.length}</small></h2>` +
     button(
       "create-entry",
       "Add " + entryLabels[kind],
@@ -61,7 +67,7 @@ function renderEntries(kind) {
           button("delete-entry", "Delete", "trash-2", "link danger", row.id) +
           "</div></div>",
       )
-      .join("") || "<p>No saved entries yet.</p>") +
+      .join("") || `<p>${empty}</p>`) +
     "</article>"
   );
 }

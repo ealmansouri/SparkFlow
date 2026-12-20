@@ -10,6 +10,12 @@ Local-first prototype for UK electricians preparing inspection notes and remedia
 4. Choose **Properties** to start another visit with the same contact and address. Previous measurements never carry over.
 5. Choose **Backups** to export all records. Restoring adds copies as new drafts, including duplicates if you restore twice.
 
+## Finding an inspection
+
+Use the status tabs to filter the inspection log. Press `/` to search by address, postcode or client. Use the sort control beside search to order by last update, inspection date or address. **Resume draft** opens the most recently edited draft.
+
+On phones, navigation sits at the bottom. **Inspect**, **Sites** and **Clients** open Inspections, Properties and Customers. The save indicator stays at the top, with a shortcut when visits are due.
+
 ## Field work and sales
 
 - Enter circuit details and readings exactly as measured. Optional labelled fields preserve your text. SparkFlow makes no safety judgement.

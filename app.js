@@ -35,6 +35,7 @@ let items = [],
   step = 0,
   query = "",
   filter = "All",
+  order = "updated",
   documentType = "Report";
 const examples = [
   ["28 Richmond Road", "Bristol", "BS6 5EN", "Avon Lettings", 0],
@@ -98,61 +99,110 @@ window.addEventListener("beforeunload", (event) => {
 function changed() {
   active.updated = Date.now();
   active.status = "Draft";
-  if ($("#badge")) $("#badge").innerHTML = badge(active);
+  if ($("#badge") && $("#badge").textContent !== active.status) {
+    $("#badge").innerHTML = badge(active);
+    icons();
+  }
   persist();
 }
 function badge(r) {
-  return `<span class="pill p${statuses.indexOf(r.status)}">${esc(r.status)}</span>`;
+  const position = statuses.indexOf(r.status);
+  return `<span class="pill p${position}">${icon(["circle-dashed", "clock-3", "circle-check"][position])}${esc(r.status)}</span>`;
 }
 function show(title, content) {
-  $("#trail").innerHTML = `Workspace <span> / </span> ${esc(title)}`;
-  for (const b of document.querySelectorAll("nav button"))
-    b.classList.toggle(
-      "selected",
-      b.dataset.action === (page === "edit" ? "list" : page),
-    );
+  $("#trail").innerHTML =
+    `${icon("panels-top-left")}<span>Workspace</span> ${icon("chevron-right")} ${esc(title)}`;
+  $("#next-visits").innerHTML = visitShortcut();
+  for (const b of document.querySelectorAll("nav button")) {
+    const current = b.dataset.action === (page === "edit" ? "list" : page);
+    b.classList.toggle("selected", current);
+    if (current) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  }
   screenRoot.innerHTML = content;
   icons();
   window.scrollTo(0, 0);
 }
 function heading(title, sub, actions = "") {
-  return `<div class="heading"><div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div>${actions}</div>`;
+  return `<div class="heading page-title"><div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div>${actions}</div>`;
 }
 function list() {
   active = null;
   const props = page === "properties";
   const data = items.length ? items : examples;
-  const counts = statuses.map((s) => data.filter((r) => r.status === s).length);
+  const tabs = ["All", ...statuses]
+    .map((label, index) => {
+      const count =
+        index === 0
+          ? data.length
+          : data.filter((row) => row.status === label).length;
+      return `<button class="stat" aria-pressed="${filter === label}" data-action="filter" data-value="${label}">${label} <b>${count}</b></button>`;
+    })
+    .join("");
+  const sorter = `<label class="sort">${icon("arrow-up-down")}<select aria-label="Sort inspections" id="order">${[
+    ["updated", "Last updated"],
+    ["latest", "Newest date"],
+    ["oldest", "Oldest date"],
+    ["address", "Address A–Z"],
+  ]
+    .map(
+      ([id, label]) =>
+        `<option value="${id}" ${order === id ? "selected" : ""}>${label}</option>`,
+    )
+    .join("")}</select>${icon("chevron-down")}</label>`;
+  const sample = !items.length;
   show(
     props ? "Properties" : "Inspections",
-    heading(
-      props ? "Properties" : "Inspections",
-      props
-        ? "Reuse saved site details for a new inspection."
-        : "Manage your electrical inspection reports.",
-      button("new", "New inspection", "plus", "primary"),
-    ) +
-      (props ? "" : overview()) +
-      (props ? renderEntries("property") + "<h2>Previous visits</h2>" : "") +
-      (items.length
-        ? ""
-        : `<div class="notice">${icon("info")} Sample workspace · Example records disappear when you add your first inspection.</div>`) +
-      (props
-        ? ""
-        : `<div class="stats">${statuses
-            .map(
-              (
-                s,
-                i,
-              ) => `<button class="stat ${filter === s ? "chosen" : ""}" data-action="filter" data-value="${s}">
-      <b class="tile p${i}">${icon(["file-pen-line", "clock-3", "check-check"][i])}</b>
-      <span>${s}<strong>${counts[i]}</strong></span></button>`,
-            )
-            .join("")}</div>`) +
-      `<article><div class="tools"><label class="search">${icon("search")}<input id="query" aria-label="Search" placeholder="Search address, postcode or client" value="${esc(query)}"></label>
-    ${props ? "" : `<select id="filter" aria-label="Filter status">${["All", ...statuses].map((s) => `<option value="${s}" ${s === filter ? "selected" : ""}>${s === "All" ? "All statuses" : s}</option>`).join("")}</select>`}</div><div id="rows"></div></article>`,
+    (props
+      ? heading(
+          "Properties",
+          "Reuse saved site details for a new inspection.",
+          button("new", "New inspection", "plus", "primary"),
+        ) +
+        renderEntries("property") +
+        "<h2>Previous visits</h2>"
+      : overview()) +
+      `<article class="ledger">
+      ${props ? "" : `<div class="tab-bar"><div class="stats" role="group" aria-label="Filter by status">${tabs}</div>${sample ? `<span class="sample">${icon("flask-conical")} Sample data</span>` : ""}</div>`}
+      <div class="tools"><label class="search">${icon("search")}<input id="query" type="search" aria-label="Search" placeholder="Search ${sample ? "sample data" : props ? "properties" : "inspections"}" title="Search address, postcode or client" value="${esc(query)}"><kbd>/</kbd></label>${props ? "" : sorter}</div>
+      <div id="rows"></div>
+      ${sample ? '<p class="sample-info">Sample inspections · Adding your first inspection hides these examples.</p>' : ""}
+    </article>`,
   );
   rows();
+}
+document.addEventListener("keydown", (event) => {
+  if (
+    event.key !== "/" ||
+    event.ctrlKey ||
+    event.altKey ||
+    event.metaKey ||
+    modal.open ||
+    event.target.matches("input,textarea,select") ||
+    !$("#query")
+  )
+    return;
+  event.preventDefault();
+  $("#query").focus();
+});
+
+// Small, decorative street elevations. A site keeps its colour when sorted.
+function houseMark(address) {
+  const style =
+    Array.from(address).reduce(
+      (sum, char) => (sum * 31 + char.codePointAt(0)) % 997,
+      0,
+    ) % 4;
+  const gable = style % 2;
+  return `<svg class="house h${style}" viewBox="0 0 44 44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round">
+    <path fill="#fffaf0" d="M7 19h30v19H7zM29 14V6h5v10"/>
+    <path fill="var(--brick)" d="M4 20L11 10H33L40 20Z"/>
+    <path fill="var(--wall)" d="M7 20h30v18H7z"/>
+    ${gable ? '<path fill="#fffaf0" d="M6 38V17L16 7l10 10v21Z"/><path fill="var(--brick)" d="M3 18L16 5l13 13h-4l-9-9-9 9Z"/>' : '<path d="M13 10V6h4v4M4 22h36"/>'}
+    <path fill="#fffaf0" d="M10 24h5v5h-5zm18 0h5v5h-5zm-18 8h5v4h-5zm18 0h5v4h-5z"/>
+    <path fill="var(--brick)" d="M19 29h5v9h-5z"/>
+    <path d="M4 38h36M19 24h5M13 14h5"/>
+  </svg>`;
 }
 function rows() {
   const props = page === "properties";
@@ -172,6 +222,14 @@ function rows() {
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   );
+  if (!props && order !== "updated") {
+    data.sort((a, b) => {
+      if (order === "address")
+        return a.address.localeCompare(b.address, "en-GB", { numeric: true });
+      if (!a.date || !b.date) return Number(!a.date) - Number(!b.date);
+      return (order === "oldest" ? 1 : -1) * a.date.localeCompare(b.date);
+    });
+  }
   $("#rows").innerHTML =
     `<div class="row labels"><span>Property</span><span>Client</span><span>${props ? "Next visit" : "Inspection date"}</span><span>${props ? "Action" : "Status"}</span></div>` +
     (data
@@ -179,11 +237,12 @@ function rows() {
         (
           r,
         ) => `<button class="row" data-action="${props ? "repeat" : "open"}" data-value="${r.id}">
-      <span class="site"><b class="house">${icon("house")}</b><span>${esc(r.address || "Untitled inspection")}<small>${journal.recoveredIds.has(r.id) ? "Recovered · " : ""}${esc(r.postcode || "No postcode")}</small></span></span>
+      <span class="site">${houseMark(r.address)}<span>${esc(r.address || "Untitled inspection")}<small>${journal.recoveredIds.has(r.id) ? "Recovered · " : ""}${esc(r.postcode || "No postcode")}</small></span></span>
       <span>${esc(r.client || "—")}</span><span>${dateText(props ? r.next : r.date)}</span>
       ${props ? "<span>New inspection</span>" : badge(r)}${icon("chevron-right")}</button>`,
       )
-      .join("") || '<p class="empty">No matching records.</p>');
+      .join("") ||
+      '<p class="empty" role="status">No matching records. Try a different search or filter.</p>');
   icons();
 }
 function field(key, label, type = "text", r = active, path = key) {
@@ -251,8 +310,8 @@ function edit() {
     "Inspection",
     button("list", "All inspections", "arrow-left", "link") +
       `<div class="heading"><h1>${esc(r.address || "New inspection")}</h1><div id="badge">${badge(r)}</div></div>
-    <div class="steps">${steps.map((title, i) => button("step", i + 1 + "  " + title, "", step === i ? "selected" : "", i)).join("")}</div>
-    <article class="editor"><h2>${steps[step]}</h2>${body}</article>
+    <div class="steps">${steps.map((title, i) => `<button data-action="step" data-value="${i}" ${step === i ? 'class="selected" aria-current="step"' : ""}><b>${i + 1}</b>${title}</button>`).join("")}</div>
+    <article class="editor"><h2 class="chapter">${steps[step]}</h2>${body}</article>
     <div class="line bottom">${button("delete", "Delete inspection", "trash-2", "link danger")}
     ${step < 3 ? button("step", "Next", "arrow-right", "primary", step + 1) : button("list", "Done", "check", "primary")}</div>
     <p>Working notes only. No official certificate or electrical sign-off is issued.</p>`,
@@ -360,8 +419,8 @@ document.addEventListener("input", (e) => {
     query = el.value;
     return rows();
   }
-  if (el.id === "filter") {
-    filter = el.value;
+  if (el.id === "order") {
+    order = el.value;
     return rows();
   }
   if (!el.dataset.field) return;
@@ -370,6 +429,10 @@ document.addEventListener("input", (e) => {
   const path = el.dataset.field.split("."),
     key = path.pop();
   path.reduce((obj, k) => obj[k], active)[key] = el.value;
+  if (key === "next") {
+    $("#next-visits").innerHTML = visitShortcut();
+    icons();
+  }
   const previous = active.status;
   changed();
   if (step === 3) {
@@ -509,7 +572,9 @@ async function act(action, value) {
       break;
     case "filter":
       filter = filter === value ? "All" : value;
-      list();
+      for (const tab of document.querySelectorAll(".stat"))
+        tab.setAttribute("aria-pressed", String(tab.dataset.value === filter));
+      rows();
       break;
     case "backup":
       backup();

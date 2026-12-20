@@ -7,7 +7,9 @@ for (const name of [...assets, "sw.js"]) {
   hash
     .update(name)
     .update(
-      name.endsWith(".png") ? file : file.toString().replaceAll("\r\n", "\n"),
+      /\.(png|woff2)$/.test(name)
+        ? file
+        : file.toString().replaceAll("\r\n", "\n"),
     );
 }
 writeFileSync(

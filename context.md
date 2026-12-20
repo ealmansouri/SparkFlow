@@ -82,6 +82,10 @@ The TypeScript save queue serialises inspection writes and skips superseded pend
 
 Directory edits are manual saves. Visits and estimate lines copy values. Sales documents freeze values and keep a local acceptance and payment history. Restores preserve them as archived copies. No new fields are required on legacy records.
 
+## Interface checkpoint
+
+The inspection log combines status filters, search and sorting. A charcoal and orange palette, local Manrope font, illustrated power lines in `gridline.svg` and property icons carry across screen sizes. The phone layout keeps navigation within thumb reach. Print views omit navigation and artwork. Include the font and illustration in the shell cache when rebuilding. No data migration is needed.
+
 ## Loopback pilot checkpoint
 
 - The browser uses a generated, content-versioned service worker shell. No team or model responses are cached. File and HTTP origins have separate databases. Migrate via version 3 export and copy restore. Never serve the repository root directly.

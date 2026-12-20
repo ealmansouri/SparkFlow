@@ -10,28 +10,34 @@ function circuitDetails(c) {
     .join("");
 }
 
-function visitLimit() {
+function visitShortcut() {
+  const today = dateKey();
   const limit = new Date();
   limit.setDate(limit.getDate() + 30);
-  return dateText(dateKey(limit));
-}
-function dueVisits() {
-  const limit = new Date();
-  limit.setDate(limit.getDate() + 30);
-  return items
-    .filter((r) => r.next && r.next <= dateKey(limit))
-    .sort((a, b) => a.next.localeCompare(b.next));
+  const end = dateKey(limit);
+  const visits = items.filter((r) => r.next && r.next <= end);
+  const overdue = visits.filter((r) => r.next < today).length;
+  const text = overdue
+    ? overdue + " overdue"
+    : visits.length + (visits.length === 1 ? " visit due" : " visits due");
+  return `<button class="due${overdue ? " late" : ""}" data-count="${visits.length}" data-action="agenda" title="${visits.length} due by ${dateText(end)}, including ${overdue} overdue">${icon("calendar-clock")}${text}${icon("chevron-right")}</button>`;
 }
 function overview() {
-  const upcoming = dueVisits();
   const recent = items
     .filter((r) => r.status === "Draft")
     .sort((a, b) => b.updated - a.updated)[0];
+  const date = new Date().toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
   return `<div class="overview">
-  <div><small>${icon("calendar-days")} ${dateText(dateKey())}</small>
-  <h2>${recent ? "Continue your inspection" : "Today’s workspace"}</h2>
-  ${recent ? button("resume", recent.address || "Untitled inspection", "arrow-right", "resume", recent.id) : ""}</div>
-  <button class="due" data-action="agenda">${icon("calendar-clock")}<span><strong>${upcoming.length}</strong> visits due by ${visitLimit()}<br><small>${upcoming.filter((r) => r.next < dateKey()).length} overdue</small></span>${icon("chevron-right")}</button></div>`;
+    <div class="dateline"><i></i>${date}</div>
+    <h1>Inspections</h1>
+    <div class="hero-tools">${button("new", "New inspection", "plus", "primary")}</div>
+  </div>
+  ${recent ? `<button class="resume" data-action="resume" data-value="${esc(recent.id)}">${icon("history")} Resume draft <b>${esc(recent.address || "Untitled inspection")}</b>${icon("arrow-right")}</button>` : ""}`;
 }
 function agenda() {
   page = "agenda";

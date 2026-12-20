@@ -137,6 +137,7 @@ test("offline inspection, mobile layout, storage, printing and recovery", async 
   await click("review");
   await saved();
   await p.reload();
+  await p.locator(".site").first().waitFor();
   assert.equal(await p.locator(".site").count(), 1);
   assert.equal(await p.locator(".row .pill").innerText(), "In review");
   await click("open");
@@ -379,6 +380,7 @@ test("directory and library snapshots, linked restore and conflict protection", 
   await click("create-entry", "price");
   await form({ work: "Labour", cost: "5.20" });
   await p.reload();
+  await p.locator(".site").first().waitFor();
   await click("properties");
   await click("visit");
   assert.equal(
@@ -579,4 +581,75 @@ test("field photos, circuit data, reminders, quotation snapshots and invoice his
   assert.equal((await p.evaluate(() => records.all())).length, 2);
   await restoreBackup(p, { sparkflow: 2, items: fixture.items, catalog: [] });
   assert.equal((await p.evaluate(() => records.all())).length, 3);
+});
+
+test("inspection log stays usable with local artwork, mobile navigation, search, sorting and status filters", async (t) => {
+  const p = await workspace(t);
+  const { assets } = require("./server/assets.cjs");
+  assert.ok(assets.includes("gridline.svg"));
+  assert.ok(
+    assets.some((path) => path.endsWith("manrope-latin-wght-normal.woff2")),
+  );
+  await p.evaluate(async () => {
+    const skyline = new Image();
+    skyline.src = "gridline.svg";
+    await skyline.decode();
+    const faces = await document.fonts.load("800 36px Manrope");
+    if (!faces.length) throw Error("Missing local font");
+  });
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await p.setViewportSize({ width, height: 740 });
+    assert.ok(
+      await p.evaluate(() => {
+        const nav = document.querySelector("nav"),
+          tabs = document.querySelector(".stats");
+        return (
+          document.documentElement.scrollWidth <= innerWidth &&
+          nav.scrollWidth <= nav.clientWidth + 1 &&
+          tabs.scrollWidth <= tabs.clientWidth + 1 &&
+          [...nav.querySelectorAll("button")].every(
+            (el) => el.getBoundingClientRect().right <= innerWidth + 1,
+          )
+        );
+      }),
+      "Navigation and filters should fit at " + width,
+    );
+  }
+  await p.locator('[data-action="filter"][data-value="Draft"]').click();
+  assert.equal(await p.locator(".site").count(), 2);
+  await p.keyboard.press("/");
+  assert.ok(
+    await p.locator("#query").evaluate((el) => document.activeElement === el),
+  );
+  await p.keyboard.type("BS15");
+  assert.equal(await p.locator(".site").count(), 1);
+  await p.locator(".stat").first().click();
+  await p.locator("#query").fill("");
+  await p.locator("#order").selectOption("oldest");
+  assert.match(await p.locator(".site").first().innerText(), /Queen Square/);
+  await p.locator("#order").selectOption("address");
+  assert.match(await p.locator(".site").first().innerText(), /Orchard Close/);
+  await p.setViewportSize({ width: 320, height: 720 });
+  for (const item of [
+    "properties",
+    "directory",
+    "agenda",
+    "library",
+    "sales",
+    "backup",
+    "list",
+  ]) {
+    const button = p.locator('nav [data-action="' + item + '"]');
+    await button.click();
+    await p
+      .locator('nav [data-action="' + item + '"][aria-current="page"]')
+      .waitFor();
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      item,
+    );
+    assert.ok(await p.locator("#import").isHidden());
+  }
 });

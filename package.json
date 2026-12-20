@@ -10,6 +10,7 @@
     "test:hosted": "npm run build && node --test server/*.test.cjs"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
     "lucide": "^1.94.0"
   },
   "devDependencies": {

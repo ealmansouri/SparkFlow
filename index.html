@@ -3,10 +3,18 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#103b35" />
+    <meta name="theme-color" content="#1d2026" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icon-192.png" />
     <title>SparkFlow · Inspection workspace</title>
+    <link rel="preload" href="gridline.svg" as="image" />
+    <link
+      rel="preload"
+      href="node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <link rel="stylesheet" href="style.css" />
     <script defer src="node_modules/lucide/dist/umd/lucide.min.js"></script>
     <script defer src="storage.js"></script>
@@ -25,43 +33,54 @@
   <body>
     <aside>
       <div class="brand">
-        <b><i data-lucide="zap"></i></b>SparkFlow
+        <svg viewBox="0 0 40 40" aria-hidden="true">
+          <path d="M13 3H39L31 13H17L14 17H33L17 37H1L9 27H14L17 23H-2Z" /></svg
+        >SparkFlow
       </div>
-      <nav>
-        <button data-action="list">
-          <i data-lucide="clipboard-list"></i>Inspections
+      <nav aria-label="Main navigation">
+        <span class="nav-label">Workspace</span>
+        <button aria-label="Inspections" data-action="list">
+          <i data-lucide="clipboard-list"></i
+          ><span class="full">Inspections</span
+          ><span class="short">Inspect</span>
         </button>
-        <button data-action="properties">
-          <i data-lucide="house"></i>Properties
+        <button aria-label="Properties" data-action="properties">
+          <i data-lucide="house"></i><span class="full">Properties</span
+          ><span class="short">Sites</span>
         </button>
-        <button data-action="directory">
-          <i data-lucide="contact"></i>Customers
-        </button>
-        <button data-action="library">
-          <i data-lucide="book-open"></i>Library
+        <button aria-label="Customers" data-action="directory">
+          <i data-lucide="contact"></i><span class="full">Customers</span
+          ><span class="short">Clients</span>
         </button>
         <button data-action="agenda">
           <i data-lucide="calendar-days"></i>Visits
         </button>
+        <span class="nav-label">Business</span>
+        <button data-action="library">
+          <i data-lucide="book-open"></i>Library
+        </button>
         <button data-action="sales"><i data-lucide="receipt"></i>Sales</button>
-        <button data-action="backup">
-          <i data-lucide="database-backup"></i>Backups
+        <span class="nav-label">System</span>
+        <button aria-label="Backups" data-action="backup">
+          <i data-lucide="database-backup"></i><span class="full">Backups</span
+          ><span class="short">Backup</span>
         </button>
         <button id="team-nav" data-action="team">
           <i data-lucide="users"></i>Team
         </button>
       </nav>
       <div class="foot">
-        <i data-lucide="hard-drive"></i> Local workspace<br /><small
-          id="offline"
-        ></small
-        ><small>Stored in this browser only</small>
+        <div><i data-lucide="hard-drive"></i> Local workspace</div>
+        <small id="offline"></small><small>Stored in this browser only</small>
       </div>
     </aside>
     <main>
       <header>
-        <span id="trail">Workspace</span
-        ><span id="saved" role="status">Opening local records…</span>
+        <span id="trail">Workspace</span>
+        <div class="utilities">
+          <span id="saved" role="status">Opening local records…</span>
+          <div id="next-visits"></div>
+        </div>
       </header>
       <div id="recovered" role="status" hidden></div>
       <div id="recovery" hidden>

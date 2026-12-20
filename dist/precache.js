@@ -1,9 +1,11 @@
-const version = "278f7e0a8f5f60db3425a7cef141b91bc88d4d5fada72bfe0be824a440bf5403";
+const version = "05734ae17a2eab3dd005f3925a07defcfcea1ddb28f3a928cb587ec5c9996b9c";
 const assets = [
   "index.html",
   "icon-512.png",
   "manifest.webmanifest",
   "icon-192.png",
+  "gridline.svg",
+  "node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2",
   "style.css",
   "node_modules/lucide/dist/umd/lucide.min.js",
   "storage.js",
